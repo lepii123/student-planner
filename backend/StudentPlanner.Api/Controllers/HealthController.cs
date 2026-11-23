@@ -1,17 +1,26 @@
 using Microsoft.AspNetCore.Mvc;
 using StudentPlanner.Api.Dtos;
+using StudentPlanner.Api.Services;
 
 namespace StudentPlanner.Api.Controllers;
 
-/// <summary>Provjera radi li API. Javni endpoint (bez prijave).</summary>
+/// <summary>Provjera radi li API i je li baza dostupna. Javni endpoint (bez prijave).</summary>
 [ApiController]
 [Route("api/v1/health")]
-public sealed class HealthController : ControllerBase
+public sealed class HealthController(HealthService healthService) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<HealthResponse>(StatusCodes.Status200OK, "application/json")]
-    public ActionResult<HealthResponse> Get()
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<ActionResult<HealthResponse>> Get(CancellationToken cancellationToken)
     {
-        return Ok(new HealthResponse("ok"));
+        if (!await healthService.IsDatabaseAvailableAsync(cancellationToken))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                detail: "Database is unavailable.");
+        }
+
+        return Ok(new HealthResponse(Status: "ok", Database: "ok"));
     }
 }

@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using StudentPlanner.Api.Data;
 using StudentPlanner.Api.Middleware;
+using StudentPlanner.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +22,18 @@ builder.Services.AddControllers(options =>
     options.Filters.Add(new ProducesResponseTypeAttribute(
         typeof(ProblemDetails), StatusCodes.Status500InternalServerError, "application/problem+json"));
 });
+
+// EF Core + MySQL (Oracle provider: UseMySQL, "MySQL" velikim slovima).
+// Connection string se čita tek kad zatreba (ne pri pokretanju), da ga testovi mogu podmetnuti.
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
+{
+    var connectionString = services.GetRequiredService<IConfiguration>().GetConnectionString("Default")
+        ?? throw new InvalidOperationException(
+            "Missing ConnectionStrings:Default. Set it with dotnet user-secrets (see README).");
+    options.UseMySQL(connectionString);
+});
+
+builder.Services.AddScoped<HealthService>();
 
 // ProblemDetails (RFC 9457) kao jedini oblik greške u API-ju.
 builder.Services.AddProblemDetails();

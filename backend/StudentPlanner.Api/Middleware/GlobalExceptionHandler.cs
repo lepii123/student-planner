@@ -26,7 +26,7 @@ public sealed class GlobalExceptionHandler(
         var problem = new ProblemDetails
         {
             Status = StatusCodes.Status500InternalServerError,
-            Title = "Neočekivana greška na poslužitelju.",
+            // Title i type popunjava okvir standardnim (engleskim) vrijednostima — odluka D19.
             // Poruka iznimke samo u razvoju; u produkciji može otkriti interne detalje.
             Detail = environment.IsDevelopment() ? exception.Message : null,
         };

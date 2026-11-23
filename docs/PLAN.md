@@ -146,7 +146,7 @@ CMS obavijesti, JSON Schema, sigurnosni test, README.
   kolačići rade bez CORS-a.
 - Alati se uvode **tek kad zatrebaju**.
 - `dotnet-ef` je **lokalni alat** projekta, ne globalni: zapisan je u manifestu
-  `backend/.config/dotnet-tools.json` u verziji jednakoj EF Core paketima u projektu, a
+  `backend/dotnet-tools.json` u verziji jednakoj EF Core paketima u projektu, a
   nakon kloniranja se instalira s `dotnet tool restore` (u `backend/`). Globalni alat bi se
   s vremenom podigao na noviju glavnu verziju (npr. 11) od EF Corea u projektu (10).
 
@@ -737,7 +737,8 @@ Ne „svi kontroleri“ ni „cijeli frontend“.
 5. **Provjera:** `dotnet build`, `dotnet test`, `npm run build`, `npm run lint` prolaze;
    feature je ručno isproban u pregledniku.
 6. **Commit:** jedan feature = jedan commit (ili nekoliko manjih ako je feature velik, npr.
-   zaseban commit za backend i za frontend). Push nakon commita.
+   zaseban commit za backend i za frontend). Agent samo predloži commit poruku i stane;
+   **commit i push radi isključivo student, ručno** (po potrebi nakon reviewer sesije).
 
 Pravila za commitove:
 - Commit mora biti **samostalan i ispravan**: projekt se builda i testovi prolaze.
@@ -803,7 +804,7 @@ postotak pokrivenosti, nego da su kritična pravila i sigurnost dokazani testom.
    dotnet new sln -n StudentPlanner --format sln   # .NET 10 bi inače napravio .slnx
    dotnet new webapi --use-controllers -n StudentPlanner.Api -o StudentPlanner.Api
    dotnet sln add StudentPlanner.Api
-   dotnet new tool-manifest                       # backend/.config/dotnet-tools.json
+   dotnet new tool-manifest                       # backend/dotnet-tools.json
    dotnet tool install dotnet-ef --version <verzija EF Corea u projektu>
    cd StudentPlanner.Api
    dotnet add package MySql.EntityFrameworkCore
@@ -812,11 +813,15 @@ postotak pokrivenosti, nego da su kritična pravila i sigurnost dokazani testom.
    dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Port=3306;Database=studentplanner;User=studentplanner;Password=<lozinka>"
    ```
    Nakon kloniranja na drugom računalu: `cd backend && dotnet tool restore`.
-3. `AppDbContext` (`options.UseMySQL(...)` — pazi, `MySQL` velikim slovima), prva migracija
-   (u `backend/StudentPlanner.Api`: `dotnet ef migrations add Initial`, `dotnet ef database update`;
-   `dotnet ef` pokreće lokalni alat iz manifesta).
+3. `AppDbContext` (`options.UseMySQL(...)` — pazi, `MySQL` velikim slovima). Bez trajne migracije:
+   prva prava migracija `Initial` dolazi u Fazi 2 (u `backend/StudentPlanner.Api`:
+   `dotnet ef migrations add Initial`, `dotnet ef database update`; `dotnet ef` pokreće lokalni
+   alat iz manifesta).
    **Odmah provjeriti** da provider ispravno mapira `DateOnly` i `TimeOnly` (potrebni za rokove i
    raspored) jednom malom testnom tablicom. Ako ne, koristiti `DateTime`/`TimeSpan` i zapisati odluku.
+   *Rezultat (Faza 1):* provider zapisuje u `DATE`/`TIME`, ali ih ne zna pročitati kao
+   `DateOnly`/`TimeOnly` → riješeno globalnim value converterima (odluka D20). Testna migracija
+   je poništena (`database update 0` + `migrations remove`), pa je prva prava migracija `Initial` u Fazi 2.
 4. `GET /api/v1/health` (provjerava i bazu), OpenAPI + Scalar, globalni middleware za greške.
 5. Frontend:
    ```bash
@@ -988,6 +993,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D17 | Integracijski testovi na zasebnoj lokalnoj MySQL bazi `studentplanner_test` | Testovi na pravoj bazi, bez Dockera |
 | D18 | Aplikacija se spaja zasebnim MySQL korisnikom, ne rootom | Načelo najmanjih ovlasti |
 | D19 | API vraća standardne (engleske) ProblemDetails naslove; frontend korisniku prikazuje vlastite poruke na hrvatskom prema statusnom kodu i polju `errors` | API ostaje standardan i neovisan o jeziku; svi tekstovi za korisnika na jednom mjestu (frontend) |
+| D20 | `DateOnly`/`TimeOnly` ostaju u modelu (stupci `DATE`/`TIME`); value converteri `DateOnly`↔`DateTime` i `TimeOnly`↔`TimeSpan` (`Data/Converters/`) registrirani su **globalno** u `AppDbContext.ConfigureConventions`, pa automatski vrijede za sva (i nullable) svojstva tih tipova, bez konfiguracije po entitetu | `MySql.EntityFrameworkCore` 10.0.12 zapisuje ispravno, ali čitanje pada (`InvalidCastException`: driver vraća `DateTime`/`TimeSpan`). Provjereno: round-trip, `NULL`, filtriranje i sortiranje u SQL-u (`DATE '…'`, `TIME '…'`). `TIME` je bez razlomka sekunde. Nije provjereno: članovi poput `.Year`/`.DayOfWeek` nad stupcem u LINQ-u — po potrebi računati u C#-u. Bolje od prelaska na `DateTime`/`TimeSpan`, jer model ostaje točan (D12) |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 
@@ -1010,7 +1016,9 @@ Kratka verzija nalazi se u `CLAUDE.md` (učitava se automatski).
 2. **Jedan feature odjednom**, uz testove prema 12.2. Nikad pola aplikacije u jednom potezu.
 3. **Objašnjavaj** nove koncepte kratko, po mogućnosti uspoređujući s C/C++-om.
 4. Boilerplate i konfiguraciju smiješ napisati sam; poslovnu logiku radi zajedno sa studentom.
-5. **Nikad ne commitaj ni pushaj bez izričite potvrde.**
+5. **Nikad ne commitaj ni pushaj** (ni `git reset`, `git rebase` ni druge naredbe koje mijenjaju
+   povijest), čak ni kad se čini kao sljedeći logičan korak. Predloži commit poruku i stani;
+   student pregleda promjene, commita i pusha ručno. Smiješ koristiti `git status`, `git diff`, `git log`.
 6. Nakon izmjena pokreni `dotnet build` / `dotnet test` / `npm run build` / `npm run lint` i javi rezultat.
 
 ### 15.3 Tvrda pravila
