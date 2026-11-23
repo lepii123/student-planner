@@ -1,0 +1,48 @@
+# StudentPlanner — upute za agenta
+
+Fakultetski projekt (kolegij: Napredno web projektiranje web servisa) koji student radi
+**samostalno** i mora ga objasniti na obrani. Student zna C/C++ i osnove C#-a.
+Desktop web aplikacija; sve osim početne stranice traži prijavu.
+
+**Glavni izvor istine: `docs/PLAN.md`.** Prije većeg zadatka pročitaj relevantno poglavlje:
+opseg = 2 · struktura = 5 · dizajn i ekrani = 6 · **pravila izračuna = 7** · model = 8 ·
+API = 9 · sigurnost = 10 · Google = 11 · faze = 12 · odluke = 14 · pravila za tebe = 15.
+
+## Stack
+React + TypeScript + Vite + Tailwind + shadcn/ui + FullCalendar + TanStack Query + date-fns (`frontend/`) ·
+ASP.NET Core Web API .NET 10 + EF Core + Identity (`backend/StudentPlanner.Api/`) ·
+MySQL 9.1 lokalno + `MySql.EntityFrameworkCore` (Oracle; **ne Pomelo**) · xUnit na bazi `studentplanner_test` (`backend/StudentPlanner.Tests/`) · Bruno (`api-tests/`).
+
+## Naredbe
+- Baza: lokalni Windows servis `MySQL91` (mora biti pokrenut)
+- Backend: `cd backend/StudentPlanner.Api && dotnet run` · testovi: `cd backend && dotnet test`
+- Migracija: `dotnet ef migrations add <Naziv>` pa `dotnet ef database update`
+- Frontend: `cd frontend && npm run dev` · provjera: `npm run build && npm run lint`
+
+## Način rada
+Radi **feature po feature** prema ciklusu iz PLAN 12.1:
+1. **Plan:** kratko koje datoteke i zašto, čekaj potvrdu.
+2. **Kod:** backend (migracija → DTO → servis → kontroler), zatim frontend. Novi koncept objasni ukratko.
+3. **Testovi uz svaki feature** (PLAN 12.2): unit za pravila iz pogl. 7, integracijski za
+   endpointe (uspjeh, greška, tuđi zapis `404`). Ne ostavljaj testove za kraj faze.
+4. **Provjera:** `dotnet build`, `dotnet test`, `npm run build`, `npm run lint` moraju proći.
+5. **Commit:** jedan feature = jedan mali, samostalno ispravan commit (Conventional Commits,
+   npr. `feat(courses): dodavanje kolegija`). Predloži poruku; **commitaj tek uz izričitu
+   potvrdu**, nikad s padajućim testom.
+
+Boilerplate i konfiguraciju smiješ napisati sam; poslovnu logiku radi zajedno sa studentom.
+
+## Tvrda pravila
+- **Tipična struktura, jedna odgovornost po datoteci:** jedna komponenta po datoteci, jedan
+  kontroler po resursu. Datoteka preko ~200–300 linija se razdvaja. Nikad sve u jedan file.
+- Stilovi kroz Tailwind/shadcn, bez velikih ručnih CSS datoteka. Samo desktop.
+- Izračuni (hitno, kasni, produktivnost, prosjek, raspored) **samo prema PLAN pogl. 7**; ako nešto fali, pitaj.
+- Kontroleri vraćaju DTO-e; greške kroz ProblemDetails; neprijavljeni `401` (ne redirect); tuđi zapis `404`.
+- `UserId` uvijek iz claimsa, nikad iz zahtjeva.
+- Trenuci u UTC; rokovi (`DueDate`/`DueTime`) i raspored kao lokalni datum/vrijeme.
+- Tajne samo u user-secrets, nikad u git.
+- Google Calendar: samo čitanje, događaji se ne spremaju u bazu, kalendar nikad ne pada zbog Googlea.
+- Bez CQRS/MediatR/repository patterna/JWT-a/mikroservisa.
+- Ne radi dodatno (PLAN 2.2) dok obavezno (2.1) nije gotovo.
+- Ne piši seminar umjesto studenta.
+- Ako je zahtjev u sukobu s `docs/PLAN.md`, upozori i pitaj.

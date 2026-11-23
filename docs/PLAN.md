@@ -1,0 +1,1021 @@
+# StudentPlanner — plan projekta
+
+> **Verzija:** 1.3 · **Kolegij:** Napredno web projektiranje web servisa · **Autor:** [Ime Prezime]
+> **Rok predaje:** [upisati datum] · **Stack:** odobren (profesor: dopušten bilo koji stack)
+> **Platforma:** desktop web aplikacija (PC)
+
+Ovaj dokument je glavni izvor istine za projekt. Čitaju ga i student i AI agent.
+Kad se neka odluka promijeni, mijenja se ovdje (vidi [Dnevnik odluka](#14-dnevnik-odluka)).
+
+## Sadržaj
+
+1. [Koncept aplikacije](#1-koncept-aplikacije)
+2. [Opseg: obavezno, dodatno, izvan opsega](#2-opseg-obavezno-dodatno-izvan-opsega)
+3. [Tehnološki stack](#3-tehnološki-stack)
+4. [Arhitektura](#4-arhitektura)
+5. [Struktura repozitorija — gdje se što nalazi](#5-struktura-repozitorija--gdje-se-što-nalazi)
+6. [Dizajn i ekrani](#6-dizajn-i-ekrani)
+7. [Poslovna pravila i definicije](#7-poslovna-pravila-i-definicije)
+8. [Model podataka](#8-model-podataka)
+9. [REST API](#9-rest-api)
+10. [Autentifikacija, uloge i sigurnost](#10-autentifikacija-uloge-i-sigurnost)
+11. [Google Calendar integracija](#11-google-calendar-integracija)
+12. [Plan rada po fazama (korak po korak)](#12-plan-rada-po-fazama-korak-po-korak)
+13. [Predaja projekta — checklista](#13-predaja-projekta--checklista)
+14. [Dnevnik odluka](#14-dnevnik-odluka)
+15. [Upute za AI agenta](#15-upute-za-ai-agenta)
+
+---
+
+## 1. Koncept aplikacije
+
+**StudentPlanner** je web aplikacija za organizaciju studentskog života: semestara, kolegija,
+rasporeda predavanja, zadataka, ispita, rokova, ocjena i kalendara. **Google Calendar
+korisnika prikazuje se unutar aplikacije**, pa student sve obaveze vidi na jednom mjestu.
+
+**Ciljani korisnik:** student koji želi na jednom ekranu vidjeti što mora napraviti danas,
+što mu gori ovaj tjedan, koliko je do sljedećeg ispita i kako mu ide semestar.
+
+**Pristup:** sve osim početne stranice traži prijavu. Početna stranica objašnjava što
+aplikacija nudi i kako se koristi, i nudi registraciju.
+
+**Ključna ideja:** sve vremenske obaveze se slijevaju u jedan kalendar:
+vlastiti događaji + rokovi zadataka + predavanja iz rasporeda + događaji iz Google Calendara.
+
+---
+
+## 2. Opseg: obavezno, dodatno, izvan opsega
+
+### 2.1 Obavezno
+
+| # | Funkcionalnost |
+|---|---|
+| O1 | **Javna početna stranica**: što aplikacija nudi, kratke upute „kako koristiti“ u nekoliko koraka, gumbi za registraciju i prijavu |
+| O2 | Registracija, prijava, odjava, profil; sve ostalo dostupno samo prijavljenima |
+| O3 | Uloge: Student, Urednik, Admin |
+| O4 | **Semestri**: CRUD, aktivni semestar, arhiviranje starih |
+| O5 | **Kolegiji** unutar semestra: CRUD, boja, kratica, **ECTS** |
+| O6 | **Raspored predavanja** po kolegiju: dan, vrijeme, vrsta (predavanje/vježbe/seminar), dvorana; automatski se ponavlja svaki tjedan do kraja semestra |
+| O7 | **Zadaci**: tip (zadaća, ispit, kolokvij, seminar, projekt…), rok, prioritet, status, procjena trajanja, **podzadaci** |
+| O8 | **Kalendar** (dan/tjedan/mjesec) koji spaja: vlastite događaje, rokove, predavanja i Google događaje |
+| O9 | **Dashboard**: hitni zadaci, odbrojavanje do ispita, napredak danas, tjedna produktivnost, današnji raspored |
+| O10 | **Ocjene i prosjek**: konačna ocjena po kolegiju, ECTS ostvaren/upisan, težinski prosjek (semestar i ukupno) |
+| O11 | **Obavijesti i savjeti** (CMS): Urednik/Admin piše, objavljuje i povlači; studenti čitaju unutar aplikacije; najnovija obavijest je i na dashboardu |
+| O12 | **Admin**: popis korisnika, promjena uloge i aktivnosti |
+| O13 | Vlastiti **REST API** + OpenAPI dokumentacija |
+| O14 | **JSON Schema** validacija barem jednog zahtjeva |
+| O15 | **Google Calendar**: povezivanje računa i prikaz Google događaja u kalendaru aplikacije |
+| O16 | Testovi kritičnih tokova (posebno zaštita tuđih podataka) |
+| O17 | README s uputama, SQL dump baze, **seed podaci za demo** |
+
+### 2.2 Dodatno (tek kad je sve obavezno gotovo)
+
+Prioritetnim redom:
+
+1. **Paket rokova kolegija**: student izveze kolegij (raspored + rokovi) kao kod; drugi
+   student ga uveze i dobije **vlastitu kopiju**, bez ikakve trajne veze među računima.
+   Dijeljenje rokova iz silabusa bez problema s privatnošću.
+2. **Pametna upozorenja**: preklapanje (i s Google događajima), rok blizu u odnosu na
+   procijenjeni rad, prepun dan. Savjetodavna su; aplikacija ništa ne briše ni ne premješta sama.
+3. Bilješke uz kolegij ili zadatak.
+4. Izvoz zadatka u Google Calendar (traži širu dozvolu, vidi 11.6).
+5. Državni praznici u kalendaru (Nager.Date API, bez ključa).
+6. Bodovi po kolokvijima unutar kolegija.
+7. Obavijesti u aplikaciji (zvonce u zaglavlju).
+
+### 2.3 Izvan opsega
+
+- Mobilni prikaz i mobilna aplikacija (desktop-first; može se dodati naknadno)
+- Prijatelji, dijeljenje dostupnosti, zajedničko učenje (narušava privatnost; „paket rokova“ je zamjena)
+- Komentari, privitci i suradnja na zadacima
+- Opći ponavljajući događaji (pokriva ih raspored predavanja)
+- Tamni način rada, e-mail obavijesti, potvrda e-maila
+
+> **Pravilo:** ništa iz 2.2 se ne započinje dok svaka stavka iz 2.1 ne radi s pravom bazom.
+
+### 2.4 Granica za rezanje opsega
+
+Ako kasniš, izbacuje se ovim redom (od prvog prema zadnjem):
+1. upload slike uz obavijest
+2. metrika „predano na vrijeme“ (7.3)
+3. arhiviranje semestra (semestar ostaje, samo bez arhive)
+4. ocjene i prosjek
+
+**Nikad se ne reže:** prijava i uloge, CRUD kolegija i zadataka, kalendar s Google prikazom,
+CMS obavijesti, JSON Schema, sigurnosni test, README.
+
+---
+
+## 3. Tehnološki stack
+
+### 3.1 Odabir
+
+| Sloj | Tehnologija | Napomena |
+|---|---|---|
+| Frontend | **React + TypeScript + Vite** | SPA |
+| Stil | **Tailwind CSS** + **shadcn/ui** | Bez velikih ručno pisanih CSS datoteka |
+| Kalendar | **FullCalendar** (`@fullcalendar/react`) | Dan/tjedan/mjesec, više izvora događaja |
+| Grafovi | **Recharts** | Donut i stupčasti graf |
+| Routing | **React Router** | |
+| Dohvat podataka | **TanStack Query** | Cache, učitavanje i greške na jednom mjestu |
+| Forme | **React Hook Form + Zod** | Klijentska validacija (server uvijek validira ponovno) |
+| Datumi | **date-fns** (+ `date-fns-tz`) | Formatiranje na hrvatskom, vremenske zone |
+| Kvaliteta koda | ESLint (dolazi s Viteom) + **Prettier** | |
+| Backend | **C# · ASP.NET Core Web API (.NET 10)**, kontroleri | |
+| ORM | **Entity Framework Core** + migracije | |
+| Auth | **ASP.NET Core Identity** + kolačić | Uloge ugrađene |
+| Baza | **MySQL 9.1** (već instaliran, Windows servis `MySQL91`) | |
+| EF provider | **`MySql.EntityFrameworkCore`** (Oracle, službeni) | Podržava EF Core 10. **Ne Pomelo** — nema verziju za EF Core 10 |
+| API dokumentacija | OpenAPI + **Scalar** (ili Swashbuckle UI) | |
+| JSON Schema | **JsonSchema.Net** | |
+| Google | `Google.Apis.Calendar.v3`, `Google.Apis.Auth` | |
+| Testovi | **xUnit** + `WebApplicationFactory` | Integracijski testovi na zasebnoj lokalnoj bazi `studentplanner_test` |
+| Ručno testiranje API-ja | **Bruno** (kolekcija u repozitoriju) | |
+
+### 3.2 Zašto ovaj stack
+
+- **C# je poznat** s faksa, a ASP.NET Core ima ugrađen Identity, validaciju, OpenAPI i rate limiting.
+- **React + TypeScript** je industrijski standard. TypeScript hvata greške prije pokretanja,
+  što je prirodno nekome tko dolazi iz C/C++-a.
+- **Gotove biblioteke za najteže dijelove sučelja** (kalendar, grafovi, komponente), da se
+  vrijeme troši na logiku.
+
+### 3.3 Na što paziti
+
+- Frontend i backend su dvije aplikacije, ali rade **na istoj adresi** (odluka D4). Tako
+  kolačići rade bez CORS-a.
+- Alati se uvode **tek kad zatrebaju**.
+
+---
+
+## 4. Arhitektura
+
+```text
+Preglednik
+   │
+   ▼
+React SPA (Vite)  ── /api/* ──►  ASP.NET Core Web API  ──►  MySQL 9.1
+                                     │
+                                     └──►  Google Calendar API (OAuth, samo čitanje)
+```
+
+- Frontend **nikad** ne pristupa bazi ni Googleu izravno. Sve ide kroz API.
+- Backend je **jedan projekt** organiziran po mapama (odluka D2).
+- Tok jednog zahtjeva: `Controller → Service → DbContext → baza`.
+  - **Controller** prima HTTP zahtjev, poziva servis i vraća statusni kod.
+  - **Service** sadrži poslovnu logiku i provjeru vlasništva.
+  - **DbContext (EF Core)** pristupa bazi.
+
+### 4.1 Primjer toka: prikaz kalendara za tjedan
+
+1. FullCalendar traži `GET /api/v1/calendar?from=2026-11-23&to=2026-11-30`.
+2. Backend provjerava prijavu (inače `401`).
+3. `CalendarService` skuplja za prijavljenog korisnika:
+   vlastite događaje, zadatke s rokom u rasponu, termine iz rasporeda za aktivni semestar
+   (generirane u letu) i Google događaje (živi poziv prema Googleu, kratki cache).
+4. Ako Google ne odgovori, ostali izvori se ipak vrate, a u odgovoru piše `google: "unavailable"`.
+5. Frontend prikazuje sve u jednom kalendaru; svaki izvor ima svoj stil, a Google događaji su samo za čitanje.
+
+---
+
+## 5. Struktura repozitorija — gdje se što nalazi
+
+```text
+student-planner/
+├── CLAUDE.md                     # kratke upute za AI agenta (učitava se automatski)
+├── README.md                     # opis, preduvjeti, pokretanje, demo računi, korišteni alati
+├── .gitignore  .editorconfig  .prettierrc
+│
+├── docs/
+│   ├── PLAN.md                   # OVAJ DOKUMENT
+│   ├── er-diagram.png
+│   ├── testing.md                # što je testirano i kako
+│   └── screenshots/              # slike za predaju
+│
+├── api-tests/                    # Bruno kolekcija (uklj. valjan/nevaljan zahtjev za JSON Schemu)
+│
+├── database/
+│   └── studentplanner.sql        # SQL dump sa seed podacima (traži se za predaju)
+│
+├── frontend/
+│   ├── vite.config.ts            # proxy /api → backend
+│   └── src/
+│       ├── main.tsx  App.tsx
+│       ├── routes/               # rute, ProtectedRoute, RoleRoute
+│       ├── layouts/              # LandingLayout, AppLayout (sidebar + topbar), AdminLayout
+│       ├── components/
+│       │   ├── ui/               # shadcn/ui (generirano)
+│       │   └── shared/           # Tag, EmptyState, ErrorState, ConfirmDialog, …
+│       ├── features/             # sve za jednu funkcionalnost na jednom mjestu
+│       │   ├── landing/          #   javna početna
+│       │   ├── auth/
+│       │   ├── dashboard/
+│       │   ├── semesters/
+│       │   ├── courses/          #   uklj. raspored i ocjene kolegija
+│       │   ├── tasks/
+│       │   ├── calendar/
+│       │   ├── grades/           #   pregled prosjeka i ECTS-a
+│       │   ├── announcements/    #   čitanje obavijesti
+│       │   ├── settings/         #   profil, Google povezivanje
+│       │   └── admin/            #   CMS obavijesti + korisnici
+│       ├── lib/                  # apiClient (401 → /login), dates.ts, utils
+│       └── styles/               # samo globals.css (Tailwind)
+│
+└── backend/
+    ├── StudentPlanner.sln
+    ├── StudentPlanner.Api/
+    │   ├── Program.cs
+    │   ├── appsettings.json              # BEZ tajni
+    │   ├── appsettings.Example.json      # koje postavke trebaju, bez vrijednosti
+    │   ├── Controllers/                  # jedan kontroler po resursu
+    │   ├── Dtos/                         # ulazni/izlazni modeli (nikad entiteti)
+    │   ├── Services/                     # poslovna logika + vlasništvo
+    │   ├── Models/                       # EF entiteti i enumeracije
+    │   ├── Data/                         # AppDbContext, konfiguracije, Seed
+    │   ├── Migrations/
+    │   ├── Schemas/                      # JSON Schema datoteke
+    │   ├── Integrations/GoogleCalendar/  # OAuth + dohvat događaja
+    │   ├── Middleware/                   # globalna obrada grešaka
+    │   ├── storage/uploads/              # slike obavijesti (u .gitignore, NE u wwwroot)
+    │   └── wwwroot/                      # React build u produkciji (generirano)
+    └── StudentPlanner.Tests/
+        ├── Integration/
+        └── Unit/
+```
+
+**Pravilo:** jedna komponenta, kontroler ili servis po datoteci. Datoteka preko ~200–300
+linija se razdvaja.
+
+---
+
+## 6. Dizajn i ekrani
+
+Inspiracija je dashboard sa svijetlom podlogom, ljubičastim naglascima i karticama.
+Cilj je isti dojam, ne kopija.
+
+### 6.1 Vizualni jezik
+
+| Element | Polazna vrijednost |
+|---|---|
+| Pozadina aplikacije | `#F4F5FB` |
+| Kartice | bijele, `rounded-xl`, blaga sjena |
+| Primarna boja | ljubičasta `#6C5DD3` |
+| Aktivna stavka sidebara | svijetloljubičasta pozadina |
+| Tagovi | blijede pozadine s tamnijim tekstom: zelena (status), plava (tip), crvena/narančasta (prioritet), crvena „Kasni“ |
+| Izvori u kalendaru | vlastiti događaj = boja kategorije · rok = boja kolegija s ikonom zastavice · predavanje = boja kolegija, prugasto · Google = siva s oznakom „G“ |
+| Font | Inter |
+
+### 6.2 Raspored aplikacije (prijavljeni korisnik)
+
+```text
+┌───────────┬──────────────────────────────────────────────────────┐
+│ Logo      │  [ Traži zadatke… ]              [+ Novo]  (avatar ▾) │
+│           ├───────────────────────────────────────┬──────────────┤
+│ Dashboard │  📢 Najnovija obavijest (traka)         │  Danas       │
+│ Kalendar  │  Hitni zadaci (5)                      │  08:00 Pred. │
+│ Kolegiji ▾│  [kartica] [kartica] [kartica]         │  10:00 …     │
+│ Zadaci    │  Do ispita: Kolokvij BP — 6 dana · …   │  (dnevni     │
+│ Ocjene    │  Tvoja produktivnost                   │   kalendar)  │
+│ Obavijesti│  [donut danas] [stupci tjedan] [85 %]  │              │
+│ Postavke  │                                        │              │
+└───────────┴───────────────────────────────────────┴──────────────┘
+```
+
+**Kartica zadatka:** kolegij, naslov, tagovi (status · tip · prioritet · „Kasni“ ako vrijedi),
+rok s brojem preostalih dana, traka napretka podzadataka („8/12 podzadataka gotovo“).
+
+### 6.3 Javna početna stranica (`/`)
+
+1. **Hero:** naziv, jedna rečenica koristi, gumbi „Napravi račun“ i „Prijava“.
+2. **Što nudi:** 4–6 kartica (kalendar s Googleom, raspored predavanja, rokovi i podsjetnici,
+   odbrojavanje do ispita, ocjene i prosjek, produktivnost).
+3. **Kako koristiti** u 4 koraka: napravi račun → dodaj semestar i kolegije s rasporedom →
+   unesi zadatke i ispite → poveži Google Calendar i prati sve s dashboarda.
+4. Screenshot dashboarda + ponovljeni poziv na registraciju.
+
+Prijavljeni korisnik koji otvori `/` preusmjerava se na `/app`.
+
+### 6.4 Ekrani
+
+| Ruta | Ekran | Pristup |
+|---|---|---|
+| `/` | Početna (opis, upute, registracija) | javno |
+| `/login`, `/register` | Prijava, registracija | javno |
+| `/app` | Dashboard | Student+ |
+| `/app/calendar` | Kalendar | Student+ |
+| `/app/semesters` | Semestri (aktivni, arhivirani) | Student+ |
+| `/app/courses/:id` | Kolegij: raspored, zadaci, ocjena | Student+ |
+| `/app/tasks`, `/app/tasks/:id` | Popis zadataka s filtrima, detalj s podzadacima | Student+ |
+| `/app/grades` | Ocjene, ECTS, prosjek | Student+ |
+| `/app/announcements` | Obavijesti i savjeti | Student+ |
+| `/app/settings` | Profil, Google Calendar povezivanje | Student+ |
+| `/admin/announcements` | CMS obavijesti | Urednik, Admin |
+| `/admin/users` | Korisnici | Admin |
+
+Za predaju treba 5–6 screenshota, barem jedan po stranici: početna, dashboard, kalendar,
+kolegij, ocjene, obavijesti, admin.
+
+### 6.5 Pravila sučelja
+
+- **Desktop-first:** ciljana širina 1280 px i više, mora izgledati uredno i na 1366×768.
+  Mobilni prikaz se ne radi, ali bez fiksnih širina i apsolutnog pozicioniranja koji bi ga
+  kasnije onemogućili (flex/grid, Tailwind).
+- Svaki popis ima stanje **učitavanja**, **prazno stanje** s pozivom na akciju i stanje **greške**.
+- Brisanje važnih stvari traži potvrdu.
+- Boja nije jedini nositelj informacije: tag uvijek ima i tekst.
+- Tipkovnica radi, fokus je vidljiv.
+- Datumi i tekst na hrvatskom (`date-fns` locale `hr`), tjedan počinje ponedjeljkom.
+
+---
+
+## 7. Poslovna pravila i definicije
+
+Ovo su pravila po kojima se računa sve što dashboard prikazuje. Sve se računa u
+**korisnikovoj vremenskoj zoni** (zadano `Europe/Zagreb`).
+
+### 7.1 Rok zadatka
+
+- Rok je **lokalni datum** (`DueDate`) + **opcionalno lokalno vrijeme** (`DueTime`).
+- Bez vremena, rok vrijedi **do kraja tog dana** (23:59:59).
+- Razlog: „rok je u petak“ je kalendarski pojam, ne trenutak u UTC-u (odluka D12).
+
+### 7.2 „Kasni“ i „hitno“
+
+- **Otvoren zadatak** = status `Todo` ili `InProgress`.
+- **Kasni** = otvoren i rok je prošao. To je **izračun, ne status** (u enumu nema `Overdue`).
+- **Hitan zadatak** = otvoren i vrijedi barem jedno:
+  - kasni,
+  - rok je danas ili sutra,
+  - prioritet je `Urgent`.
+- **Redoslijed hitnih:** prvo oni koji kasne, zatim po roku (raniji prvi), zatim po prioritetu.
+- Dashboard prikazuje najviše 6 kartica + „Prikaži sve (N)“, što vodi na filtrirani popis zadataka.
+
+### 7.3 Produktivnost
+
+| Prikaz | Definicija | Prazno stanje |
+|---|---|---|
+| **Napredak danas** (donut) | od zadataka s rokom danas (bez `Cancelled`): koliko je `Completed` / ukupno | „Danas nemaš rokova 🎉“ |
+| **Tjedan** (stupci) | broj zadataka završenih svaki dan tekućeg tjedna (pon–ned), prema `CompletedAtUtc` | stupci na nuli |
+| **Predano na vrijeme** (jedan broj) | od zadataka s rokom koji su završeni u zadnjih 30 dana: postotak završenih do roka | „Još nema podataka“ |
+
+Za sve tri metrike dovoljno je polje `CompletedAtUtc`, pa nema potrebe za tablicom
+povijesti statusa (odluka D15).
+
+### 7.4 Odbrojavanje do ispita
+
+- Ispiti = otvoreni zadaci tipa `Exam` ili `Colloquium` s rokom danas ili kasnije.
+- Dashboard prikazuje najbliža 3: „Kolokvij — Baze podataka · za 6 dana“
+  (danas → „danas“, sutra → „sutra“).
+- Ako je zadatku dodijeljena procjena trajanja, uz ispit stoji i procjena („~8 h učenja“).
+
+### 7.5 Raspored predavanja
+
+- Termin rasporeda: dan u tjednu, početak, kraj (lokalno vrijeme), vrsta, dvorana, učestalost
+  (svaki tjedan / parni / neparni tjedan).
+- **Parni/neparni tjedan** računa se kao tjedan semestra: 1. tjedan je onaj (pon–ned) u kojem je
+  `StartDate`; `OddWeeks` = 1., 3., 5. … tjedan, `EvenWeeks` = 2., 4., 6. …
+- Termini se **ne spremaju pojedinačno**, nego se generiraju u letu za traženi raspon,
+  između `StartDate` i `EndDate` semestra kojem kolegij pripada.
+- Generiranje ide u lokalnom vremenu pa se pretvara u UTC, tako da 10:00 ostane 10:00 i
+  nakon promjene na zimsko računanje vremena.
+- Predavanja se ne mogu uređivati pojedinačno u kalendaru; mijenja se raspored kolegija.
+- **Poznato ograničenje:** praznici i neradni tjedni se ne preskaču automatski
+  (moguće proširenje uz praznike iz 2.2).
+
+### 7.6 Semestri
+
+- Korisnik ima više semestara; **najviše jedan je aktivan** (`IsActive`), a čim postoji barem
+  jedan nearhivirani semestar, točno jedan je aktivan.
+- Prvi semestar koji korisnik napravi automatski postaje aktivan. `POST /semesters/{id}/activate`
+  aktivira odabrani i deaktivira prethodni (u istoj transakciji).
+- Arhivirani semestar ne može biti aktivan; arhiviranje aktivnog semestra ga deaktivira.
+- Kolegij se ne može napraviti bez semestra; prazno stanje na dashboardu vodi korisnika na
+  „Napravi prvi semestar“.
+- Kalendar i dashboard prikazuju predavanja samo iz aktivnog semestra.
+- Arhivirani semestar se ne prikazuje u izbornicima, ali njegovi kolegiji i ocjene ostaju
+  u izračunu ukupnog prosjeka.
+
+### 7.7 Ocjene i prosjek
+
+- Konačna ocjena kolegija: 1–5 ili prazno (nije još ocijenjeno).
+- **Položen** = ocjena 2–5.
+- **Težinski prosjek** = Σ(ocjena × ECTS) / Σ(ECTS), samo položeni kolegiji.
+  Računa se za odabrani semestar i ukupno, na dvije decimale.
+- Prikazuje se i **ECTS ostvaren / upisan** za semestar.
+
+---
+
+## 8. Model podataka
+
+Trenuci u vremenu spremaju se u **UTC** (`...AtUtc`). Rokovi i raspored spremaju se kao
+**lokalni datum/vrijeme** (vidi 7.1 i 7.5). API koristi ISO 8601.
+
+### 8.1 Entiteti
+
+**AppUser** (proširuje `IdentityUser`)
+`DisplayName`, `IsActive`, `TimeZoneId` (zadano `Europe/Zagreb`), `CreatedAtUtc`
+
+**Semester**
+`Id`, `UserId`, `Name` (npr. „Zimski 2026./2027.“), `StartDate`, `EndDate`, `IsActive`, `IsArchived`,
+`CreatedAtUtc`, `UpdatedAtUtc`. Pravilo: `EndDate > StartDate`.
+
+**Course**
+`Id`, `UserId`, `SemesterId`, `Name`, `Abbreviation?`, `Color`, `Ects`, `FinalGrade?` (1–5),
+`CreatedAtUtc`, `UpdatedAtUtc`
+
+**CourseScheduleSlot** — termin rasporeda
+`Id`, `CourseId`, `DayOfWeek`, `StartTime`, `EndTime`, `Kind`, `Recurrence`, `Location?`
+Pravilo: `EndTime > StartTime`.
+
+**TaskItem** *(ne `Task`, zbog sukoba sa `System.Threading.Tasks.Task`)*
+`Id`, `UserId`, `CourseId?`, `Title`, `Description?`, `Type`, `Priority`, `Status`,
+`DueDate?`, `DueTime?`, `EstimatedMinutes?`, `CompletedAtUtc?`, `CreatedAtUtc`, `UpdatedAtUtc`
+
+**Subtask**
+`Id`, `TaskItemId`, `Title`, `IsDone`, `Order`
+
+**CalendarEvent** — vlastiti događaj (posao, trening, druženje…)
+`Id`, `UserId`, `CourseId?`, `Title`, `Description?`, `Category`, `StartAtUtc`, `EndAtUtc`,
+`Location?`, `CreatedAtUtc`, `UpdatedAtUtc`. Pravilo: `EndAtUtc > StartAtUtc`.
+
+**GoogleCalendarConnection**
+`Id`, `UserId` (jedinstven), `GoogleEmail`, `EncryptedRefreshToken`, `Status`
+(Connected / NeedsReconnect), `ConnectedAtUtc`
+
+**Announcement** — obavijest ili savjet
+`Id`, `AuthorId`, `CategoryId`, `Title`, `Slug` (jedinstven), `Summary`, `Content`,
+`ImagePath?`, `Status`, `PublishedAtUtc?`, `CreatedAtUtc`, `UpdatedAtUtc`
+
+**AnnouncementCategory**
+`Id`, `Name`, `Slug` (jedinstven), npr. „Obavijesti“, „Savjeti za učenje“, „Rokovi i upisi“
+
+> Uloge dolaze iz Identityja (`AspNetRoles`, `AspNetUserRoles`) i ne rade se ručno.
+> Google događaji se **ne spremaju** u bazu; dohvaćaju se živo (vidi 11).
+
+### 8.2 Enumeracije
+
+| Enum | Vrijednosti |
+|---|---|
+| `TaskType` | Assignment, Exam, Colloquium, Seminar, Project, Other |
+| `TaskPriority` | Low, Medium, High, Urgent |
+| `TaskStatus` | Todo, InProgress, Completed, Cancelled |
+| `EventCategory` | University, Study, Work, SportHealth, Social, Family, Personal, Rest, Other |
+| `ScheduleKind` | Lecture, Exercise, Seminar, Lab |
+| `ScheduleRecurrence` | Weekly, EvenWeeks, OddWeeks |
+| `AnnouncementStatus` | Draft, Published, Withdrawn |
+| `GoogleConnectionStatus` | Connected, NeedsReconnect |
+
+### 8.3 Relacije i brisanje
+
+- User 1:N Semester, Course, TaskItem, CalendarEvent · User 1:0..1 GoogleCalendarConnection
+- Semester 1:N Course · Course 1:N CourseScheduleSlot, TaskItem, CalendarEvent
+- TaskItem 1:N Subtask · AnnouncementCategory 1:N Announcement · User (autor) 1:N Announcement
+
+| Brisanje | Posljedica |
+|---|---|
+| Semestar | zabranjeno dok ima kolegija (`409`); prvo arhivirati ili obrisati kolegije |
+| Kolegij | briše raspored; zadacima i događajima postavlja `CourseId = null` |
+| Zadatak | briše podzadatke |
+| Kategorija obavijesti | zabranjeno dok ima obavijesti (`409`) |
+
+### 8.4 Integritet
+
+- Svaki privatni zapis ima vlasnika (`UserId`), koji se **nikad** ne uzima iz zahtjeva klijenta.
+- Referencirani semestar ili kolegij mora pripadati istom korisniku.
+- E-mail jedinstven, slug obavijesti jedinstven, najviše jedna Google veza po korisniku.
+- Indeksi: `(UserId, DueDate)` na zadacima, `(UserId, StartAtUtc)` na događajima,
+  `(UserId, SemesterId)` na kolegijima, `(Status, PublishedAtUtc)` na obavijestima.
+
+---
+
+## 9. REST API
+
+Prefiks `/api/v1`. JSON. Svi endpointi osim `auth/register` i `auth/login` traže prijavu.
+
+### 9.1 Zajedničke konvencije
+
+**Greške:** uvijek **ProblemDetails** (RFC 9457), npr.
+```json
+{ "type": "...", "title": "Validacija nije prošla", "status": 400,
+  "errors": { "title": ["Naslov je obavezan."] } }
+```
+
+**Straničenje:** `?page=1&pageSize=20` (najviše 100), odgovor:
+```json
+{ "items": [ ... ], "page": 1, "pageSize": 20, "totalCount": 57 }
+```
+
+**Izmjene:** `PUT` za punu izmjenu resursa; `PATCH` samo za usko definirane akcije
+(npr. promjena statusa), nikad generički djelomični update (odluka D14).
+
+**Statusni kodovi:** `200` · `201` (+ `Location`) · `204` · `400` neispravan zahtjev ·
+`401` nije prijavljen · `403` nema ulogu · `404` ne postoji **ili nije tvoje** ·
+`409` konflikt · `429` previše pokušaja · `500` neočekivano.
+
+### 9.2 Endpointi
+
+**Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`,
+`PUT /auth/me` (ime, vremenska zona)
+
+**Semestri**: `GET/POST /semesters`, `GET/PUT/DELETE /semesters/{id}`,
+`POST /semesters/{id}/archive`, `POST /semesters/{id}/activate`
+
+**Kolegiji**: `GET /courses?semesterId=`, `POST /courses`, `GET/PUT/DELETE /courses/{id}`,
+`PUT /courses/{id}/grade`
+**Raspored**: `GET/POST /courses/{id}/schedule`, `PUT/DELETE /courses/{id}/schedule/{slotId}`
+
+**Zadaci**
+| Metoda | Putanja | Opis |
+|---|---|---|
+| GET | `/tasks?status=&priority=&type=&courseId=&dueFrom=&dueTo=&urgent=&search=&page=&pageSize=` | Popis s filtrima |
+| POST | `/tasks` | Novi zadatak (**validira se JSON Schemom**) |
+| GET | `/tasks/{id}` | Detalj s podzadacima |
+| PUT | `/tasks/{id}` | Izmjena |
+| PATCH | `/tasks/{id}/status` | Promjena statusa (postavlja/briše `CompletedAtUtc`) |
+| DELETE | `/tasks/{id}` | Brisanje |
+| POST | `/tasks/{id}/subtasks` | Novi podzadatak |
+| PUT/DELETE | `/tasks/{id}/subtasks/{subtaskId}` | Izmjena ili brisanje podzadatka |
+
+**Događaji**: `POST /events`, `GET/PUT/DELETE /events/{id}`
+
+**Kalendar**: `GET /calendar?from=&to=` (najviše 62 dana) vraća sve izvore u jednom formatu:
+```json
+{
+  "items": [
+    { "id": "event:12", "source": "event", "title": "Trening", "start": "...", "end": "...",
+      "allDay": false, "color": "#22C55E", "editable": true },
+    { "id": "task:42", "source": "deadline", "title": "Seminar — WP", "start": "2026-11-28",
+      "allDay": true, "courseId": 3, "editable": false },
+    { "id": "slot:7:2026-11-24", "source": "lecture", "title": "Baze podataka — P", "...": "..." },
+    { "id": "google:abc123", "source": "google", "title": "Zubar", "htmlLink": "https://...",
+      "editable": false }
+  ],
+  "sources": { "google": "ok" }
+}
+```
+`sources.google`: `ok` · `notConnected` · `needsReconnect` · `unavailable`
+
+**Dashboard**: `GET /dashboard` vraća hitne zadatke, odbrojavanje do ispita, napredak danas,
+tjednu produktivnost, metriku „na vrijeme“, današnji raspored i najnoviju obavijest.
+
+**Ocjene**: `GET /grades/summary?semesterId=` (prosjek, ECTS ostvaren/upisan, po kolegijima)
+
+**Obavijesti (čitanje)**: `GET /announcements?category=&page=`, `GET /announcements/{slug}`,
+`GET /announcement-categories`
+
+**CMS (Urednik, Admin)**: `GET/POST /admin/announcements`, `PUT/DELETE /admin/announcements/{id}`,
+`POST /admin/announcements/{id}/publish`, `POST /admin/announcements/{id}/withdraw`,
+`POST /admin/announcements/{id}/image`, CRUD `/admin/announcement-categories`
+
+**Admin (Admin)**: `GET /admin/users?search=&page=`, `PATCH /admin/users/{id}/role`,
+`PATCH /admin/users/{id}/active`
+
+**Google**: `GET /integrations/google` (status), `GET /integrations/google/connect`,
+`GET /integrations/google/callback`, `DELETE /integrations/google`
+
+**Sistem**: `GET /health` (javno), `GET /schemas/create-task` (JSON Schema, za demonstraciju)
+
+### 9.3 JSON Schema
+
+`Schemas/create-task.schema.json` opisuje tijelo `POST /tasks`: `title` obavezan (1–200),
+`type`/`priority` iz enuma, `dueDate` format `date`, `dueTime` uzorak `^([01]\d|2[0-3]):[0-5]\d$`
+(JSON Schema format `time` traži sekunde i zonu, pa se koristi `pattern`),
+`estimatedMinutes` 1–10000, `subtasks` niz do 50 stavki. Zahtjev se validira prema shemi
+prije obrade; greške se vraćaju kao ProblemDetails `400`. Shema je dostupna i na
+`GET /schemas/create-task`. U `api-tests/` su **jedan valjan i jedan nevaljan primjer**.
+
+---
+
+## 10. Autentifikacija, uloge i sigurnost
+
+### 10.1 Autentifikacija
+
+- **ASP.NET Core Identity** s **kolačićem** (`HttpOnly`, `Secure`, `SameSite=Lax`).
+- Frontend i API na istoj adresi (D4): nema CORS-a. Zahtjevi koji mijenjaju podatke šalju
+  header `X-Requested-With: XMLHttpRequest`, a backend odbija one bez njega.
+- **Kolačić za API mora vraćati statusne kodove, ne preusmjeravati:** u `ConfigureApplicationCookie`
+  postaviti `OnRedirectToLogin` → `401` i `OnRedirectToAccessDenied` → `403`. Bez toga
+  ASP.NET vraća `302` na nepostojeći `/Account/Login`, a React dobiva HTML umjesto greške.
+- Frontend `apiClient`: na `401` briše stanje korisnika i preusmjerava na `/login`
+  (s povratkom na prethodnu stranicu nakon prijave).
+- **Lockout:** 5 krivih lozinki = 5 min zaključavanja (Identity).
+- **Rate limiting** na `/auth/login` i `/auth/register` (ugrađeni ASP.NET rate limiter),
+  `429` kad se prekorači.
+- Lozinka: najmanje 8 znakova, barem jedno slovo i broj.
+
+### 10.2 Uloge
+
+| Uloga | Smije |
+|---|---|
+| **Student** (zadano) | Svoje semestre, kolegije, zadatke, događaje, ocjene; čitati obavijesti |
+| **Urednik** | Sve kao Student + CMS obavijesti i kategorija |
+| **Admin** | Sve + upravljanje korisnicima i ulogama |
+
+Pravila:
+- Svaki korisnik ima **točno jednu** ulogu; promjena uloge zamjenjuje staru.
+- Admin ne može sam sebi oduzeti ulogu Admin ni deaktivirati sam sebe.
+- U sustavu mora uvijek postojati barem jedan aktivan Admin (`409` inače).
+- **Promjena uloge ili deaktivacija djeluje odmah:** pozvati `UpdateSecurityStampAsync`
+  i postaviti `SecurityStampValidatorOptions.ValidationInterval` na 1 minutu, tako da
+  stari kolačić prestane vrijediti.
+- Deaktiviran korisnik se ne može prijaviti.
+
+### 10.3 Obavezne sigurnosne mjere
+
+- [ ] Lozinke hashira Identity
+- [ ] Sav ulaz validiran na serveru (DataAnnotations/FluentValidation + JSON Schema za `POST /tasks`)
+- [ ] Samo EF Core / parametrizirani upiti
+- [ ] Svaki upit privatnih podataka filtrira po `UserId` iz claimsa
+- [ ] `[Authorize]` globalno (fallback policy), `[AllowAnonymous]` samo na register/login/health
+- [ ] `[Authorize(Roles = ...)]` na CMS i admin kontrolerima
+- [ ] Sadržaj obavijesti prikazan bez `dangerouslySetInnerHTML` (ili sanitiziran ako je HTML)
+- [ ] Upload slike: samo JPEG/PNG/WebP, do 2 MB, provjera stvarnog tipa, novo nasumično ime
+      datoteke, spremanje u `storage/uploads` (ne u `wwwroot`)
+- [ ] Globalni middleware za greške: bez stack tracea prema klijentu
+- [ ] Tajne u **user-secrets**; `appsettings.Example.json` u repozitoriju
+- [ ] Google refresh token enkriptiran (ASP.NET Data Protection)
+- [ ] OAuth `state` parametar provjeren u callbacku
+
+### 10.4 Obavezni sigurnosni testovi
+
+- Student A ne može pročitati, izmijeniti ni obrisati zadatak, kolegij ni semestar studenta B
+  (očekivano `404`).
+- Student ne može pristupiti `/admin/*` (`403`); neprijavljeni dobiva `401`, ne `302`.
+- Deaktiviran korisnik gubi pristup unutar minute.
+
+---
+
+## 11. Google Calendar integracija
+
+### 11.1 Cilj
+
+Korisnikov Google Calendar **prikazuje se unutar aplikacije**, zajedno s vlastitim
+događajima, rokovima i predavanjima. Korisnik ne mora otvarati Google da vidi sve obaveze.
+
+### 11.2 Opseg
+
+- Smjer: **Google → StudentPlanner, samo čitanje.**
+- Scope: `https://www.googleapis.com/auth/calendar.readonly` (minimalna dozvola).
+- Prikazuje se **primarni kalendar** korisnika.
+- Google događaji se **ne spremaju u bazu**: dohvaćaju se živo za traženi raspon i kratko
+  cacheiraju (`IMemoryCache`, 5 min po korisniku i rasponu).
+- U kalendaru su sivi s oznakom „G“, nisu uređivi; klik otvara detalje s poveznicom
+  „Otvori u Google Calendaru“ (`htmlLink`).
+
+### 11.3 Postavljanje (Google Cloud Console)
+
+1. Novi projekt → uključiti **Google Calendar API**.
+2. OAuth consent screen: External, **Testing**, dodati svoj Google račun kao test korisnika.
+3. OAuth Client ID (Web application). Redirect URI ide **preko adrese frontenda** (kroz Vite
+   proxy), npr. `http://localhost:5173/api/v1/integrations/google/callback`, da kolačić
+   prijave i OAuth tok budu na istoj adresi. U produkciji dodati i produkcijski URI.
+4. `Google:ClientId` i `Google:ClientSecret` u user-secrets.
+
+### 11.4 Tok
+
+1. Postavke → „Poveži Google Calendar“ → `GET /integrations/google/connect`.
+2. Backend generira `state`, sprema ga (kolačić/sesija) i preusmjerava na Google.
+3. Callback provjerava `state`, mijenja kod za tokene i sprema **enkriptiran refresh token**.
+4. Kalendar od tada uključuje Google izvor u `GET /calendar`.
+5. „Odspoji“ briše vezu i opoziva token kod Googlea.
+
+### 11.5 Greške
+
+| Situacija | Ponašanje |
+|---|---|
+| Token opozvan ili istekao | veza → `NeedsReconnect`; kalendar radi bez Googlea; žuti banner „Ponovno poveži Google Calendar“ |
+| Google nedostupan, timeout (5 s) ili rate limit | `sources.google = "unavailable"`; ostali izvori se normalno prikazuju; banner „Google Calendar trenutno nije dostupan“ |
+| Korisnik nije povezao račun | `notConnected`; diskretan poziv na povezivanje u kalendaru |
+
+Kalendar **nikad** ne pada zbog Googlea. Barem jedna od ovih grešaka se demonstrira na obrani.
+
+> **Važno:** u Testing načinu Google poništava refresh token nakon **7 dana**. Prije
+> snimanja videa i obrane ponovno poveži račun.
+
+### 11.6 Proširenja (dodatno)
+
+- Izvoz zadatka u Google Calendar: traži scope `calendar.events` i polje `GoogleEventId`
+  na zadatku; korisnik mora ponovno dati dozvolu.
+- Odabir više Google kalendara (ne samo primarnog).
+
+### 11.7 Plan B
+
+Ako OAuth zapne pred rok: korisnik zalijepi **tajnu iCal adresu** svog Google kalendara
+(Google → Postavke kalendara → „Tajna adresa u iCal formatu“). Backend je dohvati, parsira
+(biblioteka **Ical.Net**) i prikaže isto kao gore. Sigurnost: samo `https`, timeout,
+ograničenje veličine i zabrana privatnih/lokalnih IP adresa (zaštita od SSRF-a).
+**Proof of concept za OAuth radi se u Fazi 2**, da se rano zna treba li plan B.
+
+---
+
+## 12. Plan rada po fazama (korak po korak)
+
+Svaka faza ima korake i kriterij **„Gotovo kada“**. Faza se sastoji od više manjih
+**featurea**, a svaki feature se radi po ciklusu iz 12.1 i završava vlastitim commitom.
+
+### 12.1 Radni ciklus jednog featurea
+
+**Feature** je najmanja smislena cjelina koja nešto radi od početka do kraja, npr.
+„dodavanje kolegija“, „promjena statusa zadatka“, „prikaz predavanja u kalendaru“.
+Ne „svi kontroleri“ ni „cijeli frontend“.
+
+1. **Plan:** kratko, koje datoteke nastaju ili se mijenjaju i zašto. Student potvrđuje.
+2. **Backend:** entitet/migracija (ako treba) → DTO → servis → kontroler.
+3. **Testovi** za taj feature (12.2), pisani zajedno s kodom, ne na kraju faze.
+4. **Frontend:** API poziv → komponente → stranica/ruta.
+5. **Provjera:** `dotnet build`, `dotnet test`, `npm run build`, `npm run lint` prolaze;
+   feature je ručno isproban u pregledniku.
+6. **Commit:** jedan feature = jedan commit (ili nekoliko manjih ako je feature velik, npr.
+   zaseban commit za backend i za frontend). Push nakon commita.
+
+Pravila za commitove:
+- Commit mora biti **samostalan i ispravan**: projekt se builda i testovi prolaze.
+  Nikad commit s padajućim testom ili kodom koji se ne kompajlira.
+- Veličina: u pravilu nekoliko do desetak datoteka. Ako je commit puno veći, razdvojiti ga.
+  Iznimka je kad manja smislena cjelina ne postoji (npr. početno generiranje projekta).
+- Poruke po **Conventional Commits** konvenciji, na hrvatskom:
+  `feat(courses): dodavanje i uređivanje kolegija` ·
+  `test(tasks): zaštita tuđih zadataka` · `fix(calendar): vrijeme predavanja nakon promjene DST-a` ·
+  `refactor(dashboard): izdvojena kartica zadatka` · `docs: upute za pokretanje` ·
+  `chore: postavljen ESLint i Prettier`
+- Rad se odvija na grani `main`, koja mora uvijek biti ispravna. Po želji, veći feature se
+  radi na zasebnoj grani (`feature/tasks-crud`) i spaja kad je gotov.
+
+### 12.2 Strategija testiranja
+
+Testovi se pišu **uz svaki feature**, tako da svaka faza završava s testovima za ono što je
+u njoj napravljeno.
+
+| Vrsta | Što se testira | Alat | Gdje |
+|---|---|---|---|
+| **Unit (backend)** | Poslovna pravila bez baze i HTTP-a: hitno/kasni (7.2), produktivnost (7.3), odbrojavanje (7.4), generiranje rasporeda (7.5), prosjek (7.7), validacija | xUnit | `StudentPlanner.Tests/Unit/` |
+| **Integracijski (backend)** | Endpoint preko HTTP-a s pravom bazom: statusni kodovi, validacija, **vlasništvo** (A ne vidi B), uloge | xUnit + `WebApplicationFactory`, baza `studentplanner_test` | `StudentPlanner.Tests/Integration/` |
+| **Unit (frontend)** | Čiste pomoćne funkcije: formatiranje datuma, „za 6 dana“, mapiranje izvora kalendara | Vitest | uz datoteku, `*.test.ts` |
+| **Ručno** | Tok u pregledniku, izgled, prazna stanja | preglednik + Bruno | — |
+
+Minimum po featureu:
+- svaki novi endpoint: barem jedan test uspjeha i jedan test greške (`400` ili `404`);
+- svaki endpoint s privatnim podacima: test da tuđi zapis vraća `404`;
+- svako pravilo iz poglavlja 7: unit testovi za normalan slučaj i rubne slučajeve
+  (npr. rok točno danas u 23:59, prijelaz na zimsko vrijeme, prazan popis).
+
+Komponente Reacta se ne testiraju automatski (nije potrebno za opseg projekta). Cilj nije
+postotak pokrivenosti, nego da su kritična pravila i sigurnost dokazani testom.
+
+### Faza 0 — Priprema okoline
+
+1. Instalirati: .NET 10 SDK, Node.js LTS, Git, editor (VS Code / Rider / Visual Studio), Bruno.
+   MySQL 9.1 je već instaliran.
+2. Napraviti **public** GitHub repozitorij `student-planner`, klonirati ga i dodati
+   `.gitignore` (Node + VisualStudio predlošci + `storage/uploads/`, `wwwroot/` build),
+   `.editorconfig`, `.prettierrc`.
+3. Kopirati ovaj dokument u `docs/PLAN.md` i `CLAUDE.md` u korijen repozitorija.
+
+**Gotovo kada:** repozitorij je na GitHubu s dokumentacijom.
+
+### Faza 1 — Kostur (frontend ↔ backend ↔ baza)
+
+1. **MySQL:**
+   - Dodati `C:\Program Files\MySQL\MySQL Server 9.1\bin` u PATH; u novom PowerShellu provjeriti `mysql --version`.
+   - Prijaviti se kao root (`mysql -u root -p`) i napraviti baze i **zasebnog korisnika za aplikaciju**
+     (aplikacija ne koristi root):
+     ```sql
+     CREATE DATABASE studentplanner CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+     CREATE DATABASE studentplanner_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+     CREATE USER 'studentplanner'@'localhost' IDENTIFIED BY '<lozinka>';
+     GRANT ALL PRIVILEGES ON studentplanner.* TO 'studentplanner'@'localhost';
+     GRANT ALL PRIVILEGES ON studentplanner_test.* TO 'studentplanner'@'localhost';
+     ```
+2. Backend:
+   ```bash
+   cd backend
+   dotnet new sln -n StudentPlanner
+   dotnet new webapi --use-controllers -n StudentPlanner.Api -o StudentPlanner.Api
+   dotnet sln add StudentPlanner.Api
+   cd StudentPlanner.Api
+   dotnet add package MySql.EntityFrameworkCore
+   dotnet add package Microsoft.EntityFrameworkCore.Design
+   dotnet tool install --global dotnet-ef
+   dotnet user-secrets init
+   dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Port=3306;Database=studentplanner;User=studentplanner;Password=<lozinka>"
+   ```
+3. `AppDbContext` (`options.UseMySQL(...)` — pazi, `MySQL` velikim slovima), prva migracija
+   (`dotnet ef migrations add Initial`, `dotnet ef database update`).
+   **Odmah provjeriti** da provider ispravno mapira `DateOnly` i `TimeOnly` (potrebni za rokove i
+   raspored) jednom malom testnom tablicom. Ako ne, koristiti `DateTime`/`TimeSpan` i zapisati odluku.
+4. `GET /api/v1/health` (provjerava i bazu), OpenAPI + Scalar, globalni middleware za greške.
+5. Frontend:
+   ```bash
+   npm create vite@latest frontend -- --template react-ts
+   cd frontend && npm install
+   npm install tailwindcss @tailwindcss/vite react-router-dom @tanstack/react-query date-fns
+   npm install -D prettier
+   npx shadcn@latest init
+   ```
+6. `vite.config.ts`: proxy `/api` → backend. Početna poziva `/api/v1/health` i prikazuje status.
+
+**Gotovo kada:** obje aplikacije rade, frontend dobiva odgovor iz backenda, a backend iz baze.
+
+### Faza 2 — Prijava, uloge, početna stranica i Google PoC
+
+1. Identity (`Microsoft.AspNetCore.Identity.EntityFrameworkCore`), `AppUser`, kolačić,
+   **401/403 umjesto preusmjeravanja**, globalni `[Authorize]`, lockout, rate limiting.
+2. `register`, `login`, `logout`, `me`.
+3. Seed uloga i demo korisnika (Admin, Urednik, Student; lozinke iz user-secrets).
+4. Frontend: **javna početna stranica** (6.3), prijava, registracija, `apiClient` (401 → `/login`),
+   `ProtectedRoute`, `RoleRoute`, `AppLayout` sa sidebarom.
+5. **Google PoC:** postaviti Google Cloud projekt (11.3) i u testnoj ruti proći OAuth i
+   ispisati 5 nadolazećih događaja. Kod ne mora biti lijep, cilj je dokaz da radi.
+6. Testovi: neprijavljeni dobiva `401`, Student na adminu dobiva `403`.
+
+**Gotovo kada:** početna stranica je gotova, korisnik se registrira, prijavi i odjavi,
+zaštićene rute su zaštićene, a Google OAuth je dokazano izvediv (ili je odlučeno ići na plan B).
+
+### Faza 3 — Semestri, kolegiji, raspored i zadaci
+
+1. Entiteti `Semester`, `Course`, `CourseScheduleSlot`, `TaskItem`, `Subtask` + migracija.
+2. Servisi s provjerom vlasništva, DTO-i, validacija; pravila iz 7.1, 7.2, 7.6.
+3. Kontroleri prema 9.2, filtri i straničenje, `PATCH /tasks/{id}/status`.
+4. JSON Schema za `POST /tasks` + `GET /schemas/create-task` + primjeri u `api-tests/`.
+5. **Integracijski testovi vlasništva** (10.4) na bazi `studentplanner_test` (testovi je brišu i
+   migriraju na početku pokretanja).
+6. Frontend: semestri, detalj kolegija (raspored + zadaci), popis zadataka s filtrima i
+   pretragom, forma zadatka, kartica zadatka, detalj s podzadacima.
+
+**Gotovo kada:** pun CRUD radi kroz sučelje, podaci ostaju nakon restarta, sigurnosni testovi prolaze.
+
+### Faza 4 — Kalendar, dashboard i ocjene
+
+1. `CalendarEvent` + CRUD.
+2. `CalendarService`: spajanje izvora (bez Googlea za sada), generiranje termina rasporeda (7.5).
+   Unit testovi za generiranje (parni/neparni tjedan, promjena ljetnog/zimskog vremena).
+3. Frontend kalendar: FullCalendar (`daygrid`, `timegrid`, `interaction`), stilovi izvora (6.1),
+   klik na prazan termin otvara formu događaja, klik na stavku otvara detalj.
+4. `GET /dashboard` prema pravilima 7.2–7.4 + unit testovi pravila.
+5. Dashboard prema 6.2 (Recharts za grafove).
+6. Ocjene: `PUT /courses/{id}/grade`, `GET /grades/summary`, stranica Ocjene (7.7).
+
+**Gotovo kada:** kalendar prikazuje događaje, rokove i predavanja; dashboard i ocjene
+prikazuju stvarne podatke po pravilima iz poglavlja 7.
+
+### Faza 5 — Obavijesti, CMS i admin
+
+1. `Announcement`, `AnnouncementCategory` + migracija.
+2. Čitanje (samo `Published`) i CMS endpointi (Urednik/Admin); upload slike (10.3).
+3. Admin korisnici s pravilima iz 10.2 (security stamp, zadnji admin).
+4. Frontend: popis i detalj obavijesti, traka najnovije obavijesti na dashboardu,
+   `/admin/announcements`, `/admin/users`.
+
+**Gotovo kada:** Urednik objavi obavijest i studenti je vide, zatim je povuče i ona nestane;
+Admin promijeni ulogu i deaktivira korisnika, a promjena djeluje odmah.
+
+### Faza 6 — Google Calendar
+
+1. Pretvoriti PoC u pravi kod u `Integrations/GoogleCalendar/` (11.4).
+2. Uključiti Google izvor u `CalendarService`, s cacheom i timeoutom.
+3. Obrada grešaka i `sources.google` (11.5); bannere na frontendu.
+4. Stranica Postavke: status veze, poveži, odspoji.
+
+**Gotovo kada:** Google događaji su vidljivi u kalendaru aplikacije, a opozvan token i
+nedostupan Google ne ruše kalendar.
+
+### Faza 7 — Završno testiranje i predaja
+
+1. Proći sve tokove ručno kao Student, Urednik i Admin.
+2. `dotnet test`, `npm run build`, `npm run lint` bez grešaka.
+3. Provjeriti 1366×768 i 1920×1080, prazna stanja, poruke grešaka.
+4. Bogati **seed podaci** za demo (semestar, 5–6 kolegija s rasporedom, 20-ak zadataka u
+   raznim statusima, nekoliko ocjena, 3–4 obavijesti), da ekrani na videu nisu prazni.
+5. `git status` i povijest: nema tajni ni `bin/`, `obj/`, `node_modules/`, `dist/`.
+6. SQL dump (format kao u profesorovom primjeru):
+   `mysqldump -u studentplanner -p --routines --no-tablespaces studentplanner > database/studentplanner.sql`
+7. Produkcijski build: React `dist/` → `wwwroot`, u `Program.cs` `UseStaticFiles()` +
+   `MapFallbackToFile("index.html")`, da React rute rade i nakon osvježavanja stranice.
+8. README: preduvjeti, tajne, pokretanje, demo računi, sekcija „Korišteni alati“.
+9. ER dijagram u `docs/`, `docs/testing.md`.
+
+**Gotovo kada:** druga osoba može klonirati repozitorij i pokrenuti projekt samo prema README-u.
+
+### Faza 8 — Dodatno (ako ostane vremena)
+
+Redoslijed iz 2.2.
+
+---
+
+## 13. Predaja projekta — checklista
+
+Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotpunim.**
+
+### Projekt
+- [ ] Sve stranice, forme i funkcionalnosti rade bez grešaka
+- [ ] Cijeli kod na **public** GitHub repozitoriju, uključujući `database/studentplanner.sql`
+
+### Video
+- [ ] **Google račun ponovno povezan** neposredno prije snimanja (vidi 11.5)
+- [ ] Snimljeno (OBS Studio / ShareX / Loom), `.mp4`
+- [ ] Prikazuje: pokretanje, početnu stranicu, registraciju/prijavu, dashboard, semestar i
+      kolegij s rasporedom, CRUD zadataka, kalendar s Google događajima, ocjene, obavijesti,
+      CMS, admin, JSON Schema (valjan/nevaljan zahtjev u Brunu)
+- [ ] YouTube, **Unlisted ili Public** (nikako Private), naslov
+      `Ime Prezime – Napredno web projektiranje web servisa – StudentPlanner`
+
+### Datoteka s linkovima
+- [ ] Naziv: `Ime Prezime - Napredno web projektiranje web servisa.txt`
+- [ ] Sadržaj:
+  ```text
+  Ime i prezime: Ime Prezime
+  Predmet: Napredno web projektiranje web servisa
+  Naziv projekta: StudentPlanner
+
+  GitHub: https://github.com/<korisnik>/student-planner
+  YouTube: https://youtube.com/watch?v=<id>
+  ```
+
+### Seminar (obavezan za samostalni rad)
+- [ ] 6–7+ stranica: uvod, teorijski dio, analiza, metodologija, zaključak
+- [ ] Tema vezana uz kolegij, **ali NE o ovom projektu**. Ideje: OAuth 2.0 i OpenID Connect ·
+      REST vs GraphQL vs gRPC · sigurnost web API-ja (OWASP API Security Top 10) ·
+      JSON Schema i ugovori API-ja · WebSockets i komunikacija u stvarnom vremenu
+- [ ] `.docx`
+
+### Moodle
+- [ ] `.txt` s linkovima
+- [ ] Seminar (`.docx`)
+
+### MS Teams (kanal grupe → Datoteke)
+- [ ] Video (`Ime_Prezime_projekt.mp4`) ili dokument s YouTube linkom ako je prevelik
+- [ ] 5–6 screenshota, barem jedan po stranici (`pocetna.png`, `dashboard.png`,
+      `kalendar.png`, `kolegij.png`, `ocjene.png`, `obavijesti.png`, `admin.png`)
+- [ ] Link na GitHub i YouTube
+- [ ] Seminar (`.docx`)
+
+---
+
+## 14. Dnevnik odluka
+
+| # | Odluka | Razlog |
+|---|---|---|
+| D1 | React + TS + Vite / ASP.NET Core (.NET 10) / MySQL 9.1 | Profesor dopušta bilo koji stack, C# poznat s faksa |
+| D2 | Backend je jedan projekt s mapama | Opseg; lakše za objasniti; odgovornosti ipak odvojene |
+| D3 | **MySQL 9.1** s Oracleovim providerom `MySql.EntityFrameworkCore` (ne Pomelo) | Već instaliran, profesorov primjer koristi MySQL dump; Oracleov provider podržava EF Core 10, Pomelo ne. Rezerva: PostgreSQL (kod se gotovo ne mijenja) |
+| D4 | Ista adresa za frontend i API (Vite proxy / `wwwroot`) | Kolačići bez CORS/CSRF komplikacija |
+| D5 | Kolačić umjesto JWT-a | Jednostavnije i sigurnije za SPA na istoj adresi |
+| D6 | Ispit, kolokvij, seminar = `TaskItem` s `Type` | Nema dupliciranja rokova |
+| D7 | Google Calendar: **čitanje i prikaz u aplikaciji**, PoC u Fazi 2 | Korisnik želi sve vidjeti u aplikaciji; rani PoC smanjuje rizik |
+| D8 | Tuđi resurs vraća `404` | Ne otkriva postojanje tuđih zapisa |
+| D9 | Samo desktop | Fokus na funkcionalnosti; mobilni prikaz naknadno |
+| D10 | Novi projekt od nule; stari prototip samo vizualna referenca | Stari je bio statični mockup s ručnim CSS-om |
+| D11 | Sve iza prijave osim početne stranice; vijesti postaju „Obavijesti i savjeti“ unutar aplikacije | Osobni planer; CMS se uklapa u aplikaciju umjesto da visi sa strane |
+| D12 | Rok = lokalni datum + opcionalno vrijeme | „Rok u petak“ je kalendarski pojam; izbjegava UTC/DST greške |
+| D13 | Raspored predavanja generiran u letu iz termina + datuma semestra | Jednostavnije od općih ponavljajućih događaja |
+| D14 | `PUT` za izmjene, `PATCH` samo za uske akcije (status) | Izbjegava dvosmislenost `null` u djelomičnom updateu |
+| D15 | Nema `TaskStatusHistory`; metrike iz `CompletedAtUtc` | Sve definirane metrike rade bez povijesti |
+| D16 | iCal feed prema van odbačen; iCal uvoz ostaje kao plan B za Google | Cilj je prikaz unutar aplikacije, ne izvoz |
+| D17 | Integracijski testovi na zasebnoj lokalnoj MySQL bazi `studentplanner_test` | Testovi na pravoj bazi, bez Dockera |
+| D18 | Aplikacija se spaja zasebnim MySQL korisnikom, ne rootom | Načelo najmanjih ovlasti |
+
+*Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
+
+---
+
+## 15. Upute za AI agenta
+
+Kratka verzija nalazi se u `CLAUDE.md` (učitava se automatski).
+
+### 15.1 Kontekst
+
+- Fakultetski projekt koji student radi **samostalno** i mora ga znati objasniti na obrani.
+  Student zna C/C++ i osnove C#-a; React i ASP.NET mu nisu svakodnevni alati.
+- Ovaj dokument je izvor istine. Prije većeg zadatka pročitaj relevantno poglavlje.
+
+### 15.2 Način rada
+
+1. **Radi po ciklusu iz 12.1:** plan → backend → testovi → frontend → provjera → commit.
+   Prije koda objasni plan (koje datoteke i zašto) i čekaj potvrdu.
+2. **Jedan feature odjednom**, uz testove prema 12.2. Nikad pola aplikacije u jednom potezu.
+3. **Objašnjavaj** nove koncepte kratko, po mogućnosti uspoređujući s C/C++-om.
+4. Boilerplate i konfiguraciju smiješ napisati sam; poslovnu logiku radi zajedno sa studentom.
+5. **Nikad ne commitaj ni pushaj bez izričite potvrde.**
+6. Nakon izmjena pokreni `dotnet build` / `dotnet test` / `npm run build` / `npm run lint` i javi rezultat.
+
+### 15.3 Tvrda pravila
+
+- Struktura iz poglavlja 5. **Jedna odgovornost po datoteci**; datoteka preko ~200–300
+  linija se razdvaja; nikad sve u jednu datoteku.
+- Stilovi kroz Tailwind/shadcn, bez velikih ručnih CSS datoteka. Samo desktop.
+- Pravila izračuna (hitno, kasni, produktivnost, prosjek, raspored) **samo prema poglavlju 7**;
+  ako nešto nije definirano, pitaj.
+- Kontroleri vraćaju DTO-e; greške kroz ProblemDetails; tuđi zapis `404`.
+- `UserId` uvijek iz claimsa, nikad iz zahtjeva.
+- Trenuci u UTC; rokovi i raspored kao lokalni datum/vrijeme (8).
+- Tajne samo u user-secrets.
+- Bez CQRS/MediatR/repository patterna/JWT-a/mikroservisa.
+- Ništa iz 2.2 dok 2.1 nije gotovo; ništa iz 2.3.
+- Ne piši seminar umjesto studenta.
+- Ako je zahtjev u sukobu s ovim dokumentom, upozori i pitaj.
+
+### 15.4 Kad završiš zadatak
+
+- Kratko: što je napravljeno, koje datoteke, kako testirati.
+- Ako je donesena nova odluka, predloži redak za poglavlje 14.
+- Predloži commit poruku (ali ne commitaj).
