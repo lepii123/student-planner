@@ -15,8 +15,11 @@ MySQL 9.1 lokalno + `MySql.EntityFrameworkCore` (Oracle; **ne Pomelo**) · xUnit
 
 ## Naredbe
 - Baza: lokalni Windows servis `MySQL91` (mora biti pokrenut)
+- Alati (prvi put / nakon kloniranja): `cd backend && dotnet tool restore` — instalira lokalni
+  `dotnet-ef` iz `backend/.config/dotnet-tools.json` (verzija = EF Core u projektu; **ne globalni**)
 - Backend: `cd backend/StudentPlanner.Api && dotnet run` · testovi: `cd backend && dotnet test`
-- Migracija: `dotnet ef migrations add <Naziv>` pa `dotnet ef database update`
+- Migracija (u `backend/StudentPlanner.Api`): `dotnet ef migrations add <Naziv>` pa
+  `dotnet ef database update` — `dotnet ef` koristi lokalni alat iz manifesta
 - Frontend: `cd frontend && npm run dev` · provjera: `npm run build && npm run lint`
 
 ## Način rada
@@ -29,6 +32,9 @@ Radi **feature po feature** prema ciklusu iz PLAN 12.1:
 5. **Commit:** jedan feature = jedan mali, samostalno ispravan commit (Conventional Commits,
    npr. `feat(courses): dodavanje kolegija`). Predloži poruku; **commitaj tek uz izričitu
    potvrdu**, nikad s padajućim testom.
+6. **Sažetak za code review na kraju svakog koraka:** stvorene/izmijenjene datoteke (s kratkim
+   opisom), instalirani paketi s verzijama, ključne odluke i zašto, što je otvoreno / nije
+   napravljeno, kako provjeriti da radi.
 
 Boilerplate i konfiguraciju smiješ napisati sam; poslovnu logiku radi zajedno sa studentom.
 
@@ -38,6 +44,10 @@ Boilerplate i konfiguraciju smiješ napisati sam; poslovnu logiku radi zajedno s
 - Stilovi kroz Tailwind/shadcn, bez velikih ručnih CSS datoteka. Samo desktop.
 - Izračuni (hitno, kasni, produktivnost, prosjek, raspored) **samo prema PLAN pogl. 7**; ako nešto fali, pitaj.
 - Kontroleri vraćaju DTO-e; greške kroz ProblemDetails; neprijavljeni `401` (ne redirect); tuđi zapis `404`.
+- API vraća **samo JSON** (`application/json`, greške `application/problem+json`). Svaki endpoint ima
+  `[ProducesResponseType]` za **sve** statuse koje vraća, da OpenAPI bude točan (PLAN 9.1).
+- ProblemDetails naslovi su standardni engleski; hrvatske poruke prikazuje frontend prema
+  statusu i `errors` (D19).
 - `UserId` uvijek iz claimsa, nikad iz zahtjeva.
 - Trenuci u UTC; rokovi (`DueDate`/`DueTime`) i raspored kao lokalni datum/vrijeme.
 - Tajne samo u user-secrets, nikad u git.

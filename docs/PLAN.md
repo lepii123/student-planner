@@ -122,7 +122,7 @@ CMS obavijesti, JSON Schema, sigurnosni test, README.
 | Datumi | **date-fns** (+ `date-fns-tz`) | Formatiranje na hrvatskom, vremenske zone |
 | Kvaliteta koda | ESLint (dolazi s Viteom) + **Prettier** | |
 | Backend | **C# · ASP.NET Core Web API (.NET 10)**, kontroleri | |
-| ORM | **Entity Framework Core** + migracije | |
+| ORM | **Entity Framework Core** + migracije | `dotnet-ef` kao **lokalni** alat (vidi 3.3) |
 | Auth | **ASP.NET Core Identity** + kolačić | Uloge ugrađene |
 | Baza | **MySQL 9.1** (već instaliran, Windows servis `MySQL91`) | |
 | EF provider | **`MySql.EntityFrameworkCore`** (Oracle, službeni) | Podržava EF Core 10. **Ne Pomelo** — nema verziju za EF Core 10 |
@@ -145,6 +145,10 @@ CMS obavijesti, JSON Schema, sigurnosni test, README.
 - Frontend i backend su dvije aplikacije, ali rade **na istoj adresi** (odluka D4). Tako
   kolačići rade bez CORS-a.
 - Alati se uvode **tek kad zatrebaju**.
+- `dotnet-ef` je **lokalni alat** projekta, ne globalni: zapisan je u manifestu
+  `backend/.config/dotnet-tools.json` u verziji jednakoj EF Core paketima u projektu, a
+  nakon kloniranja se instalira s `dotnet tool restore` (u `backend/`). Globalni alat bi se
+  s vremenom podigao na noviju glavnu verziju (npr. 11) od EF Corea u projektu (10).
 
 ---
 
@@ -499,6 +503,13 @@ Prefiks `/api/v1`. JSON. Svi endpointi osim `auth/register` i `auth/login` traž
 { "type": "...", "title": "Validacija nije prošla", "status": 400,
   "errors": { "title": ["Naslov je obavezan."] } }
 ```
+`title` je standardni engleski naslov okvira (npr. „Not Found“); poruke na hrvatskom
+prikazuje frontend prema statusnom kodu i polju `errors` (odluka D19).
+
+**Format:** API vraća **samo JSON** — uspješni odgovori `application/json`, greške
+`application/problem+json` (nema `text/plain` ni `text/json`). Svaki endpoint ima
+`[ProducesResponseType]` za **sve** statuse koje vraća (s tipom DTO-a ili `ProblemDetails`),
+tako da je OpenAPI dokument točan. `500` je dokumentiran globalno u `Program.cs`.
 
 **Straničenje:** `?page=1&pageSize=20` (najviše 100), odgovor:
 ```json
@@ -789,18 +800,21 @@ postotak pokrivenosti, nego da su kritična pravila i sigurnost dokazani testom.
 2. Backend:
    ```bash
    cd backend
-   dotnet new sln -n StudentPlanner
+   dotnet new sln -n StudentPlanner --format sln   # .NET 10 bi inače napravio .slnx
    dotnet new webapi --use-controllers -n StudentPlanner.Api -o StudentPlanner.Api
    dotnet sln add StudentPlanner.Api
+   dotnet new tool-manifest                       # backend/.config/dotnet-tools.json
+   dotnet tool install dotnet-ef --version <verzija EF Corea u projektu>
    cd StudentPlanner.Api
    dotnet add package MySql.EntityFrameworkCore
-   dotnet add package Microsoft.EntityFrameworkCore.Design
-   dotnet tool install --global dotnet-ef
+   dotnet add package Microsoft.EntityFrameworkCore.Design --version <verzija EF Corea u projektu>
    dotnet user-secrets init
    dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Port=3306;Database=studentplanner;User=studentplanner;Password=<lozinka>"
    ```
+   Nakon kloniranja na drugom računalu: `cd backend && dotnet tool restore`.
 3. `AppDbContext` (`options.UseMySQL(...)` — pazi, `MySQL` velikim slovima), prva migracija
-   (`dotnet ef migrations add Initial`, `dotnet ef database update`).
+   (u `backend/StudentPlanner.Api`: `dotnet ef migrations add Initial`, `dotnet ef database update`;
+   `dotnet ef` pokreće lokalni alat iz manifesta).
    **Odmah provjeriti** da provider ispravno mapira `DateOnly` i `TimeOnly` (potrebni za rokove i
    raspored) jednom malom testnom tablicom. Ako ne, koristiti `DateTime`/`TimeSpan` i zapisati odluku.
 4. `GET /api/v1/health` (provjerava i bazu), OpenAPI + Scalar, globalni middleware za greške.
@@ -973,6 +987,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D16 | iCal feed prema van odbačen; iCal uvoz ostaje kao plan B za Google | Cilj je prikaz unutar aplikacije, ne izvoz |
 | D17 | Integracijski testovi na zasebnoj lokalnoj MySQL bazi `studentplanner_test` | Testovi na pravoj bazi, bez Dockera |
 | D18 | Aplikacija se spaja zasebnim MySQL korisnikom, ne rootom | Načelo najmanjih ovlasti |
+| D19 | API vraća standardne (engleske) ProblemDetails naslove; frontend korisniku prikazuje vlastite poruke na hrvatskom prema statusnom kodu i polju `errors` | API ostaje standardan i neovisan o jeziku; svi tekstovi za korisnika na jednom mjestu (frontend) |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 
@@ -1006,8 +1021,11 @@ Kratka verzija nalazi se u `CLAUDE.md` (učitava se automatski).
 - Pravila izračuna (hitno, kasni, produktivnost, prosjek, raspored) **samo prema poglavlju 7**;
   ako nešto nije definirano, pitaj.
 - Kontroleri vraćaju DTO-e; greške kroz ProblemDetails; tuđi zapis `404`.
+- API vraća samo JSON; svaki endpoint ima `[ProducesResponseType]` za sve statuse (9.1).
+  ProblemDetails naslovi su standardni engleski, hrvatske poruke su na frontendu (D19).
 - `UserId` uvijek iz claimsa, nikad iz zahtjeva.
 - Trenuci u UTC; rokovi i raspored kao lokalni datum/vrijeme (8).
+- `dotnet-ef` samo kao lokalni alat (`dotnet tool restore`), nikad globalni (3.3).
 - Tajne samo u user-secrets.
 - Bez CQRS/MediatR/repository patterna/JWT-a/mikroservisa.
 - Ništa iz 2.2 dok 2.1 nije gotovo; ništa iz 2.3.
@@ -1016,6 +1034,8 @@ Kratka verzija nalazi se u `CLAUDE.md` (učitava se automatski).
 
 ### 15.4 Kad završiš zadatak
 
-- Kratko: što je napravljeno, koje datoteke, kako testirati.
+- Sažetak za code review na kraju svakog koraka: stvorene/izmijenjene datoteke (s kratkim
+  opisom), instalirani paketi s verzijama, ključne odluke i zašto, što je otvoreno, kako
+  provjeriti da radi.
 - Ako je donesena nova odluka, predloži redak za poglavlje 14.
 - Predloži commit poruku (ali ne commitaj).
