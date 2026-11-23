@@ -9,7 +9,7 @@ namespace StudentPlanner.Api.Controllers;
 public sealed class HealthController : ControllerBase
 {
     [HttpGet]
-    [ProducesResponseType<HealthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<HealthResponse>(StatusCodes.Status200OK, "application/json")]
     public ActionResult<HealthResponse> Get()
     {
         return Ok(new HealthResponse("ok"));

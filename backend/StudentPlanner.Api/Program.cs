@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Formatters;
 using Scalar.AspNetCore;
 using StudentPlanner.Api.Middleware;
 
@@ -5,7 +7,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 // --- Servisi (dependency injection) ---
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    // API vraća samo JSON: uklanjamo text/plain i text/json formatere, pa i OpenAPI
+    // dokument navodi samo application/json. Greške i dalje idu kao application/problem+json.
+    options.OutputFormatters.RemoveType<StringOutputFormatter>();
+    options.OutputFormatters.OfType<SystemTextJsonOutputFormatter>().Single()
+        .SupportedMediaTypes.Remove("text/json");
+
+    // Svaki endpoint može vratiti 500 (GlobalExceptionHandler) — dokumentirano globalno.
+    options.Filters.Add(new ProducesResponseTypeAttribute(
+        typeof(ProblemDetails), StatusCodes.Status500InternalServerError, "application/problem+json"));
+});
 
 // ProblemDetails (RFC 9457) kao jedini oblik greške u API-ju.
 builder.Services.AddProblemDetails();
