@@ -32,6 +32,16 @@ dotnet run --launch-profile http
 - Health: http://localhost:5282/api/v1/health
 - API dokumentacija (Scalar): http://localhost:5282/scalar
 
+### Testovi
+```powershell
+cd backend/StudentPlanner.Tests
+dotnet user-secrets set "ConnectionStrings:Test" "Server=localhost;Port=3306;Database=studentplanner_test;User=studentplanner;Password=<lozinka>"
+cd ..
+dotnet test                  # unit + integracijski (baza studentplanner_test, MySQL91 mora raditi)
+```
+- Varijabla okruženja `ConnectionStrings__Test` (npr. u CI-ju) nadjačava user-secret.
+- Testovi odbijaju raditi ako connection string ne pokazuje na bazu `studentplanner_test`.
+
 `dotnet-ef` se **ne** instalira globalno: verzija je zapisana u `backend/dotnet-tools.json`
 i mora odgovarati EF Core paketima u projektu. Popis potrebnih postavki je u
 `backend/StudentPlanner.Api/appsettings.Example.json`; tajne idu samo u user-secrets.
