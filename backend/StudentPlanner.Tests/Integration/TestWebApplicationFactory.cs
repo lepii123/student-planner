@@ -1,26 +1,39 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using MySql.Data.MySqlClient;
+using StudentPlanner.Api.Data;
 
 namespace StudentPlanner.Tests.Integration;
 
 /// <summary>
 /// Pokreće cijeli API u memoriji (bez pravog porta) i spaja ga na testnu bazu studentplanner_test.
-/// Jedna instanca dijeli se među testovima iste klase (IClassFixture).
+/// Jedna instanca za sve integracijske testove (IntegrationCollection); na početku briše i
+/// ponovno migrira testnu bazu, pa svako pokretanje testova kreće od čistog stanja.
 /// </summary>
-public class TestWebApplicationFactory : WebApplicationFactory<Program>
+public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private const string TestDatabaseName = "studentplanner_test";
 
-    /// <summary>Connection string koji API dobiva umjesto onog iz svojih user-secretsa.</summary>
-    protected virtual string ConnectionString => ReadTestConnectionString();
+    private readonly string connectionString = ReadTestConnectionString();
+
+    public async Task InitializeAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.EnsureDeletedAsync();
+        await db.Database.MigrateAsync(); // iste migracije kao razvojna baza, uklj. uloge
+    }
+
+    Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask; // host gasi WebApplicationFactory.Dispose
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Dodaje se nakon API-jevih izvora konfiguracije, pa nadjačava njegov ConnectionStrings:Default.
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["ConnectionStrings:Default"] = ConnectionString }));
+            new Dictionary<string, string?> { ["ConnectionStrings:Default"] = connectionString }));
     }
 
     private static string ReadTestConnectionString()
@@ -42,8 +55,8 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
-    /// Zaštita: testovi smiju raditi samo na testnoj bazi. Kasnije (Faza 3) je brišu i migriraju,
-    /// pa bi pogrešno postavljen string izbrisao razvojne podatke.
+    /// Zaštita: testovi smiju raditi samo na testnoj bazi, jer je na početku brišu.
+    /// Pogrešno postavljen string bi inače izbrisao razvojne podatke.
     /// </summary>
     private static void EnsureTestDatabase(string connectionString)
     {

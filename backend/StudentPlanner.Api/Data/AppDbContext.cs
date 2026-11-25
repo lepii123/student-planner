@@ -1,14 +1,25 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using StudentPlanner.Api.Data.Converters;
+using StudentPlanner.Api.Models;
 
 namespace StudentPlanner.Api.Data;
 
 /// <summary>
 /// EF Core "sesija" s bazom: popis tablica (DbSet) i praćenje promjena do SaveChanges().
+/// Nasljeđuje IdentityDbContext, koji sam dodaje tablice korisnika i uloga (AspNetUsers, AspNetRoles, …).
 /// Registrira se kao scoped — jedna instanca po HTTP zahtjevu.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<AppUser>(options)
 {
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder); // Identity tablice — mora biti prvo
+        // Sve IEntityTypeConfiguration klase iz Data/Configurations/.
+        builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Odluka D20: Oracleov driver DATE/TIME čita kao DateTime/TimeSpan, pa pretvorbu radi EF.

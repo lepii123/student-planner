@@ -1,0 +1,128 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using MySql.Data.MySqlClient;
+using StudentPlanner.Api.Data;
+using StudentPlanner.Api.Dtos.Auth;
+using StudentPlanner.Api.Models;
+
+namespace StudentPlanner.Api.Services;
+
+/// <summary>
+/// Registracija, prijava, odjava i trenutni korisnik. Lozinke hashira Identity (UserManager),
+/// a kolačić postavlja/briše SignInManager.
+/// </summary>
+public sealed class AuthService(
+    AppDbContext db,
+    UserManager<AppUser> userManager,
+    SignInManager<AppUser> signInManager,
+    TimeProvider timeProvider)
+{
+    // MySQL greška 1062 = ER_DUP_ENTRY (povreda jedinstvenog indeksa).
+    private const int DuplicateKeyError = 1062;
+
+    /// <summary>Novi korisnik dobiva ulogu Student. Ne prijavljuje ga automatski.</summary>
+    public async Task<RegisterResult> RegisterAsync(RegisterRequest request)
+    {
+        if (await userManager.FindByEmailAsync(request.Email) is not null)
+        {
+            return new RegisterResult(RegisterStatus.EmailTaken);
+        }
+
+        var user = new AppUser
+        {
+            UserName = request.Email, // prijava je e-mailom, pa je korisničko ime isto što i e-mail
+            Email = request.Email,
+            DisplayName = request.DisplayName.Trim(),
+            CreatedAtUtc = timeProvider.GetUtcNow().UtcDateTime,
+        };
+
+        // Korisnik i uloga upisuju se zajedno ili nikako: ako dodavanje uloge padne, transakcija se
+        // poništi (await using → Dispose bez Commit) i ne ostaje korisnik bez uloge.
+        // UserManager koristi isti (scoped) AppDbContext, pa je unutar ove transakcije.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        IdentityResult created;
+        try
+        {
+            created = await userManager.CreateAsync(user, request.Password);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is MySqlException { Number: DuplicateKeyError })
+        {
+            // Dva istovremena zahtjeva s istim e-mailom: oba prođu provjeru gore, a drugi INSERT
+            // odbije jedinstveni indeks na korisničkom imenu (= e-mail) u bazi.
+            return new RegisterResult(RegisterStatus.EmailTaken);
+        }
+
+        if (!created.Succeeded)
+        {
+            // Pravila lozinke ili e-maila, razvrstana po polju na koje se odnose.
+            return created.Errors.Any(e => e.Code is "DuplicateEmail" or "DuplicateUserName")
+                ? new RegisterResult(RegisterStatus.EmailTaken)
+                : new RegisterResult(RegisterStatus.ValidationFailed, Errors: GroupByField(created.Errors));
+        }
+
+        var roleAdded = await userManager.AddToRoleAsync(user, Roles.Student);
+        if (!roleAdded.Succeeded)
+        {
+            // Korisnik bez uloge krši pravilo "točno jedna uloga" (PLAN 10.2) — to je greška sustava (500).
+            throw new InvalidOperationException(
+                $"Adding role {Roles.Student} failed: {string.Join("; ", roleAdded.Errors.Select(e => e.Code))}");
+        }
+
+        await transaction.CommitAsync();
+        return new RegisterResult(RegisterStatus.Success, ToMeResponse(user, Roles.Student));
+    }
+
+    /// <summary>
+    /// Postavlja kolačić i vraća korisnika, ili null ako prijava nije uspjela. Nepostojeći e-mail,
+    /// kriva lozinka i deaktiviran račun daju isti odgovor (isti status i poruka). Vrijeme odgovora
+    /// se pritom razlikuje (za nepostojeći račun lozinka se ne provjerava), ali postojanje računa
+    /// ionako otkriva registracija (409), pa se to ne skriva dodatno.
+    /// </summary>
+    public async Task<MeResponse?> LoginAsync(LoginRequest request)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email.Trim());
+        if (user is null || !user.IsActive)
+        {
+            return null;
+        }
+
+        // isPersistent: kolačić preživi zatvaranje preglednika (14 dana, produljuje se uz korištenje).
+        // Lockout se uključuje u featureu 2.2.
+        var result = await signInManager.PasswordSignInAsync(
+            user, request.Password, isPersistent: true, lockoutOnFailure: false);
+        if (!result.Succeeded)
+        {
+            return null;
+        }
+
+        return ToMeResponse(user, await GetRoleAsync(user));
+    }
+
+    public Task LogoutAsync() => signInManager.SignOutAsync();
+
+    /// <summary>Korisnik iz kolačića (UserId iz claimsa), ili null ako u međuvremenu više ne postoji.</summary>
+    public async Task<MeResponse?> GetCurrentUserAsync(ClaimsPrincipal principal)
+    {
+        var user = await userManager.GetUserAsync(principal);
+        return user is null ? null : ToMeResponse(user, await GetRoleAsync(user));
+    }
+
+    // Svaki korisnik ima točno jednu ulogu (PLAN 10.2); korisnik bez uloge je greška u podacima.
+    private async Task<string> GetRoleAsync(AppUser user) =>
+        (await userManager.GetRolesAsync(user)).SingleOrDefault()
+        ?? throw new InvalidOperationException($"User {user.Id} has no role.");
+
+    // Identityjeve greške lozinke imaju kod "Password…" (npr. PasswordTooShort) ili naš
+    // PasswordRequiresLetter; ostale (InvalidEmail, InvalidUserName…) odnose se na e-mail.
+    private static Dictionary<string, string[]> GroupByField(IEnumerable<IdentityError> errors) =>
+        errors
+            .GroupBy(e => e.Code.StartsWith("Password", StringComparison.Ordinal)
+                ? nameof(RegisterRequest.Password)
+                : nameof(RegisterRequest.Email))
+            .ToDictionary(group => group.Key, group => group.Select(e => e.Description).ToArray());
+
+    private static MeResponse ToMeResponse(AppUser user, string role) =>
+        new(user.Id, user.Email!, user.DisplayName, role, user.TimeZoneId);
+}

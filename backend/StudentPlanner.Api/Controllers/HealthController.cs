@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StudentPlanner.Api.Dtos;
 using StudentPlanner.Api.Services;
@@ -7,6 +8,7 @@ namespace StudentPlanner.Api.Controllers;
 /// <summary>Provjera radi li API i je li baza dostupna. Javni endpoint (bez prijave).</summary>
 [ApiController]
 [Route("api/v1/health")]
+[AllowAnonymous] // iznimka od globalnog [Authorize] (PLAN 10.3)
 public sealed class HealthController(HealthService healthService) : ControllerBase
 {
     [HttpGet]

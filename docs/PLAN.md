@@ -494,7 +494,7 @@ Pravilo: `EndTime > StartTime`.
 
 ## 9. REST API
 
-Prefiks `/api/v1`. JSON. Svi endpointi osim `auth/register` i `auth/login` traže prijavu.
+Prefiks `/api/v1`. JSON. Svi endpointi osim `auth/register`, `auth/login` i `health` traže prijavu (10.3).
 
 ### 9.1 Zajedničke konvencije
 
@@ -601,7 +601,7 @@ prije obrade; greške se vraćaju kao ProblemDetails `400`. Shema je dostupna i 
 
 ### 10.1 Autentifikacija
 
-- **ASP.NET Core Identity** s **kolačićem** (`HttpOnly`, `Secure`, `SameSite=Lax`).
+- **ASP.NET Core Identity** s **kolačićem** (`HttpOnly`, `Secure` na https-u, `SameSite=Lax`; D22).
 - Frontend i API na istoj adresi (D4): nema CORS-a. Zahtjevi koji mijenjaju podatke šalju
   header `X-Requested-With: XMLHttpRequest`, a backend odbija one bez njega.
 - **Kolačić za API mora vraćati statusne kodove, ne preusmjeravati:** u `ConfigureApplicationCookie`
@@ -613,6 +613,8 @@ prije obrade; greške se vraćaju kao ProblemDetails `400`. Shema je dostupna i 
 - **Rate limiting** na `/auth/login` i `/auth/register` (ugrađeni ASP.NET rate limiter),
   `429` kad se prekorači.
 - Lozinka: najmanje 8 znakova, barem jedno slovo i broj.
+- E-mail pri registraciji: samo engleska slova, brojke i `. _ - + @` (bez č/ć/š/ž i razmaka, D24).
+- Prijava je trajna: kolačić vrijedi 14 dana i produljuje se uz korištenje (sliding expiration).
 
 ### 10.2 Uloge
 
@@ -638,6 +640,9 @@ Pravila:
 - [ ] Samo EF Core / parametrizirani upiti
 - [ ] Svaki upit privatnih podataka filtrira po `UserId` iz claimsa
 - [ ] `[Authorize]` globalno (fallback policy), `[AllowAnonymous]` samo na register/login/health
+      (i OpenAPI/Scalar, koji postoje samo u razvoju). Posljedica: neprijavljeni na nepostojećoj
+      ruti dobiva `401`, ne `404`, pa ne može otkriti koje rute postoje. U produkciji
+      `MapFallbackToFile` (React) treba `.AllowAnonymous()`.
 - [ ] `[Authorize(Roles = ...)]` na CMS i admin kontrolerima
 - [ ] Sadržaj obavijesti prikazan bez `dangerouslySetInnerHTML` (ili sanitiziran ako je HTML)
 - [ ] Upload slike: samo JPEG/PNG/WebP, do 2 MB, provjera stvarnog tipa, novo nasumično ime
@@ -839,15 +844,26 @@ postotak pokrivenosti, nego da su kritična pravila i sigurnost dokazani testom.
 
 ### Faza 2 — Prijava, uloge, početna stranica i Google PoC
 
-1. Identity (`Microsoft.AspNetCore.Identity.EntityFrameworkCore`), `AppUser`, kolačić,
-   **401/403 umjesto preusmjeravanja**, globalni `[Authorize]`, lockout, rate limiting.
-2. `register`, `login`, `logout`, `me`.
-3. Seed uloga i demo korisnika (Admin, Urednik, Student; lozinke iz user-secrets).
-4. Frontend: **javna početna stranica** (6.3), prijava, registracija, `apiClient` (401 → `/login`),
-   `ProtectedRoute`, `RoleRoute`, `AppLayout` sa sidebarom.
-5. **Google PoC:** postaviti Google Cloud projekt (11.3) i u testnoj ruti proći OAuth i
+Faza se radi u pet featurea, svaki sa svojim testovima i commitom (12.1):
+
+1. **2.1 Identity i auth endpointi (backend):** Identity
+   (`Microsoft.AspNetCore.Identity.EntityFrameworkCore`), `AppUser`, prva migracija `Initial`,
+   seed uloga (Student, Urednik, Admin), kolačić s **401/403 umjesto preusmjeravanja**
+   (`SameAsRequest`, D22), globalni `[Authorize]`, pravila lozinke; `register` (201, bez
+   automatske prijave), `login`, `logout`, `me`. Testna baza se briše i migrira na početku
+   pokretanja testova; integracijski testovi u jednoj zajedničkoj `[Collection]`.
+   Testovi: registracija, validacija `400`, zauzet e-mail `409`, kriva lozinka `401`,
+   neprijavljeni `401` (ne `302`), odjava, deaktiviran korisnik se ne može prijaviti.
+2. **2.2 Sigurnosno učvršćivanje (backend):** seed demo korisnika (Admin, Urednik, Student;
+   lozinke iz user-secrets), lockout, rate limiting (`429`), header `X-Requested-With`,
+   trenutna deaktivacija / promjena uloge (security stamp, 10.2). Testovi: `429`, lockout,
+   Student na adminu `403`. Paziti: `LockoutEnd` je `DateTimeOffset` u stupcu `datetime` —
+   lockout test provjerava da ga Oracleov provider ispravno čita (slično D20).
+3. **2.3 Prijava na frontendu:** React Router, `/login`, `/register`, `apiClient` (401 → `/login`),
+   `ProtectedRoute`, `RoleRoute`, `AppLayout` sa sidebarom (6.2).
+4. **2.4 Javna početna stranica** (6.3); zamjenjuje privremenu karticu stanja iz Faze 1.
+5. **2.5 Google PoC:** postaviti Google Cloud projekt (11.3) i u testnoj ruti proći OAuth i
    ispisati 5 nadolazećih događaja. Kod ne mora biti lijep, cilj je dokaz da radi.
-6. Testovi: neprijavljeni dobiva `401`, Student na adminu dobiva `403`.
 
 **Gotovo kada:** početna stranica je gotova, korisnik se registrira, prijavi i odjavi,
 zaštićene rute su zaštićene, a Google OAuth je dokazano izvediv (ili je odlučeno ići na plan B).
@@ -855,6 +871,8 @@ zaštićene rute su zaštićene, a Google OAuth je dokazano izvediv (ili je odlu
 ### Faza 3 — Semestri, kolegiji, raspored i zadaci
 
 1. Entiteti `Semester`, `Course`, `CourseScheduleSlot`, `TaskItem`, `Subtask` + migracija.
+   Prije prvog DTO-a s `…AtUtc`: globalni converter u `ConfigureConventions` koji `DateTime`
+   iz baze čita kao `Kind = Utc` (inače JSON izlazi bez `Z`), po uzoru na D20, i zapis odluke.
 2. Servisi s provjerom vlasništva, DTO-i, validacija; pravila iz 7.1, 7.2, 7.6.
 3. Kontroleri prema 9.2, filtri i straničenje, `PATCH /tasks/{id}/status`.
 4. JSON Schema za `POST /tasks` + `GET /schemas/create-task` + primjeri u `api-tests/`.
@@ -997,6 +1015,9 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D19 | API vraća standardne (engleske) ProblemDetails naslove; frontend korisniku prikazuje vlastite poruke na hrvatskom prema statusnom kodu i polju `errors` | API ostaje standardan i neovisan o jeziku; svi tekstovi za korisnika na jednom mjestu (frontend) |
 | D20 | `DateOnly`/`TimeOnly` ostaju u modelu (stupci `DATE`/`TIME`); value converteri `DateOnly`↔`DateTime` i `TimeOnly`↔`TimeSpan` (`Data/Converters/`) registrirani su **globalno** u `AppDbContext.ConfigureConventions`, pa automatski vrijede za sva (i nullable) svojstva tih tipova, bez konfiguracije po entitetu | `MySql.EntityFrameworkCore` 10.0.12 zapisuje ispravno, ali čitanje pada (`InvalidCastException`: driver vraća `DateTime`/`TimeSpan`). Provjereno: round-trip, `NULL`, filtriranje i sortiranje u SQL-u (`DATE '…'`, `TIME '…'`). `TIME` je bez razlomka sekunde. Nije provjereno: članovi poput `.Year`/`.DayOfWeek` nad stupcem u LINQ-u — po potrebi računati u C#-u. Bolje od prelaska na `DateTime`/`TimeSpan`, jer model ostaje točan (D12) |
 | D21 | Frontend linter je **oxlint** (s pravilima `react/rules-of-hooks` i `react/exhaustive-deps`), ne ESLint; TypeScript 7 iz Vite predloška | Vite predložak (create-vite, 2026.) dolazi s oxlintom i TS 7; oxlint ima ista pravila za React hookove, znatno je brži i nema zasebnu konfiguraciju pluginova. `npm run lint` radi jednako, pa se ostatak plana ne mijenja |
+| D22 | Kolačić za prijavu: `HttpOnly`, `SameSite=Lax`, `SecurePolicy = SameAsRequest` (ne `Always`) | Lokalno backend radi na `http` (iza Vite proxyja), a preglednik `Secure` kolačić ne šalje preko http-a. Na https-u (produkcija) kolačić je automatski `Secure`, pa zahtjev iz 10.1 ostaje ispunjen |
+| D23 | Uloge (Student, Urednik, Admin) upisuju se **kroz migraciju** (`HasData`, fiksni `Id` i `ConcurrencyStamp`); demo korisnici kroz seeder pri pokretanju (2.2) | Svaka baza nakon `database update` ima uloge, a pokretanje aplikacije ne ovisi o dostupnosti baze (health i dalje javlja `503`). Fiksne vrijednosti sprječavaju lažne promjene u novim migracijama. Demo korisnici trebaju lozinke iz user-secrets, pa ne mogu u migraciju |
+| D24 | E-mail pri registraciji smije sadržavati samo engleska slova, brojke i `. _ - + @` | Korisničko ime je e-mail, a Identity u korisničkom imenu zadano dopušta upravo te znakove; bez pravila bi „ana.anić@…“ prošao provjeru oblika i pao tek u Identityju s nejasnom greškom. Hrvatski e-mailovi u praksi ne koriste dijakritike. Greška ide u `errors.Email`, a frontend prikazuje hrvatsku poruku uz polje |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using StudentPlanner.Api.Data;
 using StudentPlanner.Api.Middleware;
+using StudentPlanner.Api.Models;
 using StudentPlanner.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -33,7 +36,39 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
     options.UseMySQL(connectionString);
 });
 
+// Identity: korisnici i uloge u našoj bazi, lozinke hashirane, prijava kolačićem (PLAN 10.1).
+builder.Services
+    .AddIdentity<AppUser, IdentityRole>(options =>
+    {
+        // Lozinka: najmanje 8 znakova, barem jedan broj i jedno slovo (slovo: LetterPasswordValidator).
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.User.RequireUniqueEmail = true;
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddPasswordValidator<LetterPasswordValidator>();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "StudentPlanner.Auth";
+    options.Cookie.HttpOnly = true;                              // JavaScript ga ne može pročitati
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; // Secure na https-u (D22)
+    // API vraća 401/403 umjesto preusmjeravanja na stranicu za prijavu.
+    options.Events.OnRedirectToLogin = ApiCookieEvents.RespondUnauthorized;
+    options.Events.OnRedirectToAccessDenied = ApiCookieEvents.RespondForbidden;
+});
+
+// Globalni [Authorize]: svaki endpoint traži prijavu, osim onih s [AllowAnonymous] (PLAN 10.3).
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HealthService>();
+builder.Services.AddScoped<AuthService>();
 
 // ProblemDetails (RFC 9457) kao jedini oblik greške u API-ju.
 builder.Services.AddProblemDetails();
@@ -54,8 +89,9 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference(); // sučelje na /scalar
+    // Dokumentacija je javna (samo u razvoju), pa je izuzeta iz globalnog [Authorize].
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous(); // sučelje na /scalar
 }
 else
 {
@@ -63,7 +99,8 @@ else
     app.UseHttpsRedirection();
 }
 
-app.UseAuthorization();
+app.UseAuthentication(); // čita kolačić -> HttpContext.User
+app.UseAuthorization();  // provjerava [Authorize] / fallback policy
 
 app.MapControllers();
 

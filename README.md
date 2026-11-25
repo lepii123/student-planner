@@ -27,7 +27,7 @@ cd backend
 dotnet tool restore          # lokalni alati iz dotnet-tools.json (dotnet-ef, ista verzija kao EF Core)
 cd StudentPlanner.Api
 dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Port=3306;Database=studentplanner;User=studentplanner;Password=<lozinka>"
-dotnet ef database update    # primijeni migracije (lokalni dotnet-ef; od Faze 2)
+dotnet ef database update    # primijeni migracije (tablice + uloge Student/Urednik/Admin)
 dotnet run --launch-profile http
 ```
 - Health: http://localhost:5282/api/v1/health

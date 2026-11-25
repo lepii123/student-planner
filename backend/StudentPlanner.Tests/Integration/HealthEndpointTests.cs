@@ -5,11 +5,15 @@ using StudentPlanner.Api.Dtos;
 
 namespace StudentPlanner.Tests.Integration;
 
-/// <summary>GET /api/v1/health: uspjeh s dostupnom bazom i 503 kad baza nije dostupna.</summary>
+/// <summary>
+/// GET /api/v1/health: uspjeh s dostupnom bazom i 503 kad baza nije dostupna.
+/// Endpoint je javan, pa testovi namjerno nemaju prijavu.
+/// </summary>
+[Collection(IntegrationCollection.Name)]
 public sealed class HealthEndpointTests(
     TestWebApplicationFactory factory,
     UnavailableDatabaseFactory unavailableFactory)
-    : IClassFixture<TestWebApplicationFactory>, IClassFixture<UnavailableDatabaseFactory>
+    : IClassFixture<UnavailableDatabaseFactory>
 {
     private const string HealthUrl = "/api/v1/health";
 
