@@ -27,11 +27,24 @@ cd backend
 dotnet tool restore          # lokalni alati iz dotnet-tools.json (dotnet-ef, ista verzija kao EF Core)
 cd StudentPlanner.Api
 dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Port=3306;Database=studentplanner;User=studentplanner;Password=<lozinka>"
+dotnet user-secrets set "DemoUsers:Password" "<lozinka demo računa: 8+ znakova, slovo i broj>"
 dotnet ef database update    # primijeni migracije (tablice + uloge Student/Urednik/Admin)
 dotnet run --launch-profile http
 ```
 - Health: http://localhost:5282/api/v1/health
 - API dokumentacija (Scalar): http://localhost:5282/scalar
+- Zahtjevi koji mijenjaju podatke (POST/PUT/PATCH/DELETE) moraju imati header
+  `X-Requested-With: XMLHttpRequest` (zaštita od CSRF-a); u Scalaru/Brunu ga treba dodati ručno.
+
+### Demo računi
+Pri pokretanju u razvoju aplikacija stvara demo račune (ako ne postoje), s lozinkom iz
+user-secrets `DemoUsers:Password`:
+
+| E-mail | Uloga |
+|---|---|
+| `admin@studentplanner.hr` | Admin |
+| `urednik@studentplanner.hr` | Urednik |
+| `student@studentplanner.hr` | Student |
 
 ### Testovi
 ```powershell

@@ -1,9 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using StudentPlanner.Api.Dtos.Auth;
 using StudentPlanner.Api.Models;
 
@@ -17,7 +14,7 @@ namespace StudentPlanner.Tests.Integration;
 [Collection(IntegrationCollection.Name)]
 public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
 {
-    private const string ValidPassword = "lozinka123";
+    private const string ValidPassword = TestUsers.Password;
 
     [Fact]
     public async Task Register_WithValidData_Returns201WithStudentRole()
@@ -195,7 +192,7 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
     [Fact]
     public async Task Me_WithoutLogin_Returns401ProblemDetailsNotRedirect()
     {
-        // CreateClient ne prati preusmjeravanja: 302 bi se ovdje vidio kao 302, ne kao HTML stranica.
+        // CreateApiClient ne prati preusmjeravanja: 302 bi se ovdje vidio kao 302, ne kao HTML stranica.
         var response = await CreateClient().GetAsync("/api/v1/auth/me");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -229,11 +226,9 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
 
     // --- pomoćne metode ---
 
-    // Bez automatskog praćenja preusmjeravanja, da se eventualni 302 vidi u testu.
-    private HttpClient CreateClient() =>
-        factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+    private HttpClient CreateClient() => factory.CreateApiClient();
 
-    private static string NewEmail() => $"{Guid.NewGuid():N}@test.hr";
+    private static string NewEmail() => TestUsers.NewEmail();
 
     private static async Task RegisterAsync(HttpClient client, string email)
     {
@@ -243,7 +238,7 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
     }
 
     private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password) =>
-        client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));
+        TestUsers.LoginAsync(client, email, password);
 
     private static async Task<IDictionary<string, string[]>> ReadValidationErrorsAsync(HttpResponseMessage response)
     {
@@ -254,12 +249,10 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
         return problem.Errors;
     }
 
-    private async Task DeactivateAsync(string email)
-    {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
-        var user = await userManager.FindByEmailAsync(email);
-        user!.IsActive = false;
-        await userManager.UpdateAsync(user);
-    }
+    private Task DeactivateAsync(string email) =>
+        TestUsers.ChangeAsync(factory.Services, email, async (userManager, user) =>
+        {
+            user.IsActive = false;
+            await userManager.UpdateAsync(user);
+        });
 }

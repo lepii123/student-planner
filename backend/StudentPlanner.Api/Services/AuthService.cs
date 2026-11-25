@@ -75,29 +75,38 @@ public sealed class AuthService(
     }
 
     /// <summary>
-    /// Postavlja kolačić i vraća korisnika, ili null ako prijava nije uspjela. Nepostojeći e-mail,
-    /// kriva lozinka i deaktiviran račun daju isti odgovor (isti status i poruka). Vrijeme odgovora
-    /// se pritom razlikuje (za nepostojeći račun lozinka se ne provjerava), ali postojanje računa
-    /// ionako otkriva registracija (409), pa se to ne skriva dodatno.
+    /// Prijava: postavlja kolačić i vraća korisnika. Nepostojeći e-mail, kriva lozinka i deaktiviran
+    /// račun daju isti ishod (InvalidCredentials). Zaključan račun (5 krivih lozinki) daje LockedOut,
+    /// da korisnik zna zašto ne može ući — to otkriva da račun postoji, ali to ionako otkriva i
+    /// registracija (409). Vrijeme odgovora se također razlikuje (za nepostojeći račun lozinka se
+    /// ne provjerava), pa se postojanje računa ne skriva dodatno.
     /// </summary>
-    public async Task<MeResponse?> LoginAsync(LoginRequest request)
+    public async Task<LoginResult> LoginAsync(LoginRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
         if (user is null || !user.IsActive)
         {
-            return null;
+            return new LoginResult(LoginStatus.InvalidCredentials);
         }
 
         // isPersistent: kolačić preživi zatvaranje preglednika (14 dana, produljuje se uz korištenje).
-        // Lockout se uključuje u featureu 2.2.
+        // lockoutOnFailure: svaka kriva lozinka se broji; peta zaredom zaključava račun na 5 minuta.
         var result = await signInManager.PasswordSignInAsync(
-            user, request.Password, isPersistent: true, lockoutOnFailure: false);
-        if (!result.Succeeded)
+            user, request.Password, isPersistent: true, lockoutOnFailure: true);
+
+        if (result.IsLockedOut)
         {
-            return null;
+            // Napomena: Identity kraj zaključavanja računa svojim satom (sistemsko vrijeme), a ne
+            // našim TimeProviderom; u radu su to isti sat. Kad bi testovi podmetnuli lažni
+            // TimeProvider, Retry-After bi odstupao.
+            var lockoutEnd = await userManager.GetLockoutEndDateAsync(user);
+            var remaining = lockoutEnd - timeProvider.GetUtcNow();
+            return new LoginResult(LoginStatus.LockedOut, RetryAfter: remaining);
         }
 
-        return ToMeResponse(user, await GetRoleAsync(user));
+        return result.Succeeded
+            ? new LoginResult(LoginStatus.Success, ToMeResponse(user, await GetRoleAsync(user)))
+            : new LoginResult(LoginStatus.InvalidCredentials);
     }
 
     public Task LogoutAsync() => signInManager.SignOutAsync();

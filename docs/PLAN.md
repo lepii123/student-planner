@@ -510,6 +510,8 @@ prikazuje frontend prema statusnom kodu i polju `errors` (odluka D19).
 `application/problem+json` (nema `text/plain` ni `text/json`). Svaki endpoint ima
 `[ProducesResponseType]` za **sve** statuse koje vraća (s tipom DTO-a ili `ProblemDetails`),
 tako da je OpenAPI dokument točan. `500` je dokumentiran globalno u `Program.cs`.
+Svaki POST/PUT/PATCH/DELETE endpoint dokumentira i `400`, čak i bez vlastite validacije, jer ga
+vraća middleware kad nedostaje `X-Requested-With` (10.1, D25).
 
 **Straničenje:** `?page=1&pageSize=20` (najviše 100), odgovor:
 ```json
@@ -609,9 +611,17 @@ prije obrade; greške se vraćaju kao ProblemDetails `400`. Shema je dostupna i 
   ASP.NET vraća `302` na nepostojeći `/Account/Login`, a React dobiva HTML umjesto greške.
 - Frontend `apiClient`: na `401` briše stanje korisnika i preusmjerava na `/login`
   (s povratkom na prethodnu stranicu nakon prijave).
-- **Lockout:** 5 krivih lozinki = 5 min zaključavanja (Identity).
-- **Rate limiting** na `/auth/login` i `/auth/register` (ugrađeni ASP.NET rate limiter),
-  `429` kad se prekorači.
+- **Lockout:** 5 krivih lozinki = 5 min zaključavanja (Identity); prijava tada vraća `429`
+  (frontend: „Previše neuspjelih pokušaja, pokušaj za 5 minuta“, D25).
+- **Rate limiting** na `/auth/login` i `/auth/register` (ugrađeni ASP.NET rate limiter,
+  10 zahtjeva u minuti po IP adresi, `appsettings` `RateLimiting:Auth`), `429` kad se prekorači.
+  Broji se po IP adresi spoja (`Connection.RemoteIpAddress`): u razvoju svi zahtjevi dolaze
+  kroz Vite proxy s 127.0.0.1, pa dijele jedan limit; u produkciji (D4, Kestrel izravno) IP je
+  točan. Iza reverse proxyja trebalo bi `UseForwardedHeaders` s `KnownProxies` (nikad slijepo
+  vjerovati `X-Forwarded-For`). Korisnici iza istog NAT-a dijele limit.
+- Oba `429` (zaključan račun i rate limit) imaju header `Retry-After` (sekunde); frontend prema
+  njemu piše „pokušaj za 5 minuta“ ili „pokušaj za 1 minutu“ (D25).
+- Zahtjev koji mijenja podatke bez `X-Requested-With: XMLHttpRequest` dobiva `400` (D25).
 - Lozinka: najmanje 8 znakova, barem jedno slovo i broj.
 - E-mail pri registraciji: samo engleska slova, brojke i `. _ - + @` (bez č/ć/š/ž i razmaka, D24).
 - Prijava je trajna: kolačić vrijedi 14 dana i produljuje se uz korištenje (sliding expiration).
@@ -630,7 +640,8 @@ Pravila:
 - U sustavu mora uvijek postojati barem jedan aktivan Admin (`409` inače).
 - **Promjena uloge ili deaktivacija djeluje odmah:** pozvati `UpdateSecurityStampAsync`
   i postaviti `SecurityStampValidatorOptions.ValidationInterval` na 1 minutu, tako da
-  stari kolačić prestane vrijediti.
+  stari kolačić prestane vrijediti. Korisnik je tada odjavljen; nakon ponovne prijave
+  (ako nije deaktiviran) kolačić ima novu ulogu.
 - Deaktiviran korisnik se ne može prijaviti.
 
 ### 10.3 Obavezne sigurnosne mjere
@@ -857,8 +868,8 @@ Faza se radi u pet featurea, svaki sa svojim testovima i commitom (12.1):
 2. **2.2 Sigurnosno učvršćivanje (backend):** seed demo korisnika (Admin, Urednik, Student;
    lozinke iz user-secrets), lockout, rate limiting (`429`), header `X-Requested-With`,
    trenutna deaktivacija / promjena uloge (security stamp, 10.2). Testovi: `429`, lockout,
-   Student na adminu `403`. Paziti: `LockoutEnd` je `DateTimeOffset` u stupcu `datetime` —
-   lockout test provjerava da ga Oracleov provider ispravno čita (slično D20).
+   Student na adminu `403`. `LockoutEnd` (`DateTimeOffset` u stupcu `datetime`) Oracleov
+   provider čita ispravno — provjereno lockout testom, converter nije potreban.
 3. **2.3 Prijava na frontendu:** React Router, `/login`, `/register`, `apiClient` (401 → `/login`),
    `ProtectedRoute`, `RoleRoute`, `AppLayout` sa sidebarom (6.2).
 4. **2.4 Javna početna stranica** (6.3); zamjenjuje privremenu karticu stanja iz Faze 1.
@@ -1018,6 +1029,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D22 | Kolačić za prijavu: `HttpOnly`, `SameSite=Lax`, `SecurePolicy = SameAsRequest` (ne `Always`) | Lokalno backend radi na `http` (iza Vite proxyja), a preglednik `Secure` kolačić ne šalje preko http-a. Na https-u (produkcija) kolačić je automatski `Secure`, pa zahtjev iz 10.1 ostaje ispunjen |
 | D23 | Uloge (Student, Urednik, Admin) upisuju se **kroz migraciju** (`HasData`, fiksni `Id` i `ConcurrencyStamp`); demo korisnici kroz seeder pri pokretanju (2.2) | Svaka baza nakon `database update` ima uloge, a pokretanje aplikacije ne ovisi o dostupnosti baze (health i dalje javlja `503`). Fiksne vrijednosti sprječavaju lažne promjene u novim migracijama. Demo korisnici trebaju lozinke iz user-secrets, pa ne mogu u migraciju |
 | D24 | E-mail pri registraciji smije sadržavati samo engleska slova, brojke i `. _ - + @` | Korisničko ime je e-mail, a Identity u korisničkom imenu zadano dopušta upravo te znakove; bez pravila bi „ana.anić@…“ prošao provjeru oblika i pao tek u Identityju s nejasnom greškom. Hrvatski e-mailovi u praksi ne koriste dijakritike. Greška ide u `errors.Email`, a frontend prikazuje hrvatsku poruku uz polje |
+| D25 | Zaključan račun pri prijavi vraća **`429`** (ne `401`), kao i rate limit; oba s headerom **`Retry-After`**. Zahtjev bez `X-Requested-With` vraća **`400`** (za sve POST/PUT/PATCH/DELETE, ne samo `/api`). ProblemDetails bez standardnog naslova dobiva engleski naziv statusa (npr. „Too Many Requests“) | `429`: korisnik treba znati zašto ne može ući („Previše neuspjelih pokušaja, pokušaj za 5 minuta“); to otkriva postojanje računa, ali to ionako otkriva registracija (`409`). `Retry-After`: zaključavanje traje 5 min, a rate limit najviše 1 min, pa frontend vrijeme u poruci uzima iz headera. `400`: kao ugrađena antiforgery zaštita u ASP.NET-u. Naslov: okvir nema zadani naslov za `429`, a D19 traži standardni engleski |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

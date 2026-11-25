@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using StudentPlanner.Api.Configuration;
 using StudentPlanner.Api.Dtos.Auth;
 using StudentPlanner.Api.Services;
 
@@ -12,9 +14,11 @@ public sealed class AuthController(AuthService authService) : ControllerBase
 {
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
     [ProducesResponseType<MeResponse>(StatusCodes.Status201Created, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
     public async Task<ActionResult<MeResponse>> Register(RegisterRequest request)
     {
         var result = await authService.RegisterAsync(request);
@@ -45,24 +49,38 @@ public sealed class AuthController(AuthService authService) : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
     [ProducesResponseType<MeResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
     public async Task<ActionResult<MeResponse>> Login(LoginRequest request)
     {
-        var user = await authService.LoginAsync(request);
-        if (user is null)
+        var result = await authService.LoginAsync(request);
+
+        if (result is { Status: LoginStatus.LockedOut, RetryAfter: { } retryAfter })
         {
-            return Problem(
-                statusCode: StatusCodes.Status401Unauthorized,
-                detail: "Invalid email or password.");
+            // Kao i kod rate limita: za koliko sekundi se smije ponovno (D25).
+            Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
         }
 
-        return Ok(user);
+        return result.Status switch
+        {
+            LoginStatus.Success => Ok(result.User),
+            // 429 i za zaključan račun i za rate limit; frontend poruku bira prema Retry-After (D25).
+            LoginStatus.LockedOut => Problem(
+                statusCode: StatusCodes.Status429TooManyRequests,
+                // Bez fiksnog vremena u poruci: preostalo vrijeme je u headeru Retry-After.
+                detail: "Account is temporarily locked after too many failed login attempts."),
+            _ => Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                detail: "Invalid email or password."),
+        };
     }
 
     [HttpPost("logout")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
     public async Task<IActionResult> Logout()
     {
