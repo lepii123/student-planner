@@ -1,0 +1,3 @@
+# Generirano (shadcn/ui) — ne preformatiramo, da "shadcn add" može čisto ažurirati komponente.
+src/components/ui/
+dist/

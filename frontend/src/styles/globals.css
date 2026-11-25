@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/inter';
+
+/* Tamna tema se ne radi; "dark:" klase iz shadcn komponenti vrijede samo unutar .dark
+   (koji ne postoji), a ne prema postavci operativnog sustava. */
+@custom-variant dark (&:is(.dark *));
+
+/* Povezuje CSS varijable ispod s Tailwind klasama (bg-primary, text-muted-foreground, …). */
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'Inter Variable', sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Vizualni jezik (PLAN 6.1): svijetla lavanda podloga, ljubičasti naglasci, bijele kartice. */
+:root {
+  --background: #f4f5fb;
+  --foreground: #1e1f3b;
+  --card: #ffffff;
+  --card-foreground: #1e1f3b;
+  --popover: #ffffff;
+  --popover-foreground: #1e1f3b;
+  --primary: #6c5dd3;
+  --primary-foreground: #ffffff;
+  --secondary: #eceaf9;
+  --secondary-foreground: #3b3470;
+  --muted: #eef0f7;
+  /* Boje teksta zatamnjene na kontrast ≥ 4.5:1 (WCAG AA) i na bijeloj i na #f4f5fb. */
+  --muted-foreground: #5f6385;
+  --accent: #e8e4fb;
+  --accent-foreground: #4b3fb3;
+  --destructive: #c9353b;
+  --success: #1f7a53;
+  --success-foreground: #ffffff;
+  --border: #e6e7f1;
+  --input: #e6e7f1;
+  --ring: #6c5dd3;
+  --chart-1: #6c5dd3;
+  --chart-2: #a89cf0;
+  --chart-3: #d6d0f9;
+  --chart-4: #4b3fb3;
+  --chart-5: #8e83e6;
+  --radius: 0.75rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1e1f3b;
+  --sidebar-primary: #6c5dd3;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8e4fb;
+  --sidebar-accent-foreground: #1e1f3b;
+  --sidebar-border: #e6e7f1;
+  --sidebar-ring: #6c5dd3;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

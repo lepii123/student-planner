@@ -120,7 +120,7 @@ CMS obavijesti, JSON Schema, sigurnosni test, README.
 | Dohvat podataka | **TanStack Query** | Cache, učitavanje i greške na jednom mjestu |
 | Forme | **React Hook Form + Zod** | Klijentska validacija (server uvijek validira ponovno) |
 | Datumi | **date-fns** (+ `date-fns-tz`) | Formatiranje na hrvatskom, vremenske zone |
-| Kvaliteta koda | ESLint (dolazi s Viteom) + **Prettier** | |
+| Kvaliteta koda | **oxlint** (dolazi s Viteom; uklj. pravila React hookova) + **Prettier** | `npm run lint`, `npm run format:check` (D21) |
 | Backend | **C# · ASP.NET Core Web API (.NET 10)**, kontroleri | |
 | ORM | **Entity Framework Core** + migracije | `dotnet-ef` kao **lokalni** alat (vidi 3.3) |
 | Auth | **ASP.NET Core Identity** + kolačić | Uloge ugrađene |
@@ -749,7 +749,7 @@ Pravila za commitove:
   `feat(courses): dodavanje i uređivanje kolegija` ·
   `test(tasks): zaštita tuđih zadataka` · `fix(calendar): vrijeme predavanja nakon promjene DST-a` ·
   `refactor(dashboard): izdvojena kartica zadatka` · `docs: upute za pokretanje` ·
-  `chore: postavljen ESLint i Prettier`
+  `chore: postavljen oxlint i Prettier`
 - Rad se odvija na grani `main`, koja mora uvijek biti ispravna. Po želji, veći feature se
   radi na zasebnoj grani (`feature/tasks-crud`) i spaja kad je gotov.
 
@@ -825,12 +825,14 @@ postotak pokrivenosti, nego da su kritična pravila i sigurnost dokazani testom.
 4. `GET /api/v1/health` (provjerava i bazu), OpenAPI + Scalar, globalni middleware za greške.
 5. Frontend:
    ```bash
-   npm create vite@latest frontend -- --template react-ts
+   npx create-vite@latest frontend --template react-ts   # u PowerShellu bez "npm create … --"
    cd frontend && npm install
-   npm install tailwindcss @tailwindcss/vite react-router-dom @tanstack/react-query date-fns
+   npm install tailwindcss @tailwindcss/vite react-router-dom @tanstack/react-query date-fns @fontsource-variable/inter
    npm install -D prettier
-   npx shadcn@latest init
+   npx shadcn@latest init -t vite -b radix -p nova      # zatim Geist → Inter u globals.css
+   npx shadcn@latest add card badge
    ```
+   *Rezultat (Faza 1):* predložak sada dolazi s oxlintom (umjesto ESLinta) i TypeScriptom 7 → zadržano (D21).
 6. `vite.config.ts`: proxy `/api` → backend. Početna poziva `/api/v1/health` i prikazuje status.
 
 **Gotovo kada:** obje aplikacije rade, frontend dobiva odgovor iz backenda, a backend iz baze.
@@ -994,6 +996,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D18 | Aplikacija se spaja zasebnim MySQL korisnikom, ne rootom | Načelo najmanjih ovlasti |
 | D19 | API vraća standardne (engleske) ProblemDetails naslove; frontend korisniku prikazuje vlastite poruke na hrvatskom prema statusnom kodu i polju `errors` | API ostaje standardan i neovisan o jeziku; svi tekstovi za korisnika na jednom mjestu (frontend) |
 | D20 | `DateOnly`/`TimeOnly` ostaju u modelu (stupci `DATE`/`TIME`); value converteri `DateOnly`↔`DateTime` i `TimeOnly`↔`TimeSpan` (`Data/Converters/`) registrirani su **globalno** u `AppDbContext.ConfigureConventions`, pa automatski vrijede za sva (i nullable) svojstva tih tipova, bez konfiguracije po entitetu | `MySql.EntityFrameworkCore` 10.0.12 zapisuje ispravno, ali čitanje pada (`InvalidCastException`: driver vraća `DateTime`/`TimeSpan`). Provjereno: round-trip, `NULL`, filtriranje i sortiranje u SQL-u (`DATE '…'`, `TIME '…'`). `TIME` je bez razlomka sekunde. Nije provjereno: članovi poput `.Year`/`.DayOfWeek` nad stupcem u LINQ-u — po potrebi računati u C#-u. Bolje od prelaska na `DateTime`/`TimeSpan`, jer model ostaje točan (D12) |
+| D21 | Frontend linter je **oxlint** (s pravilima `react/rules-of-hooks` i `react/exhaustive-deps`), ne ESLint; TypeScript 7 iz Vite predloška | Vite predložak (create-vite, 2026.) dolazi s oxlintom i TS 7; oxlint ima ista pravila za React hookove, znatno je brži i nema zasebnu konfiguraciju pluginova. `npm run lint` radi jednako, pa se ostatak plana ne mijenja |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

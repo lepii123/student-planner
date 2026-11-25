@@ -17,6 +17,7 @@ Samostalni projekt za kolegij *Napredno web projektiranje web servisa*.
 
 ### Preduvjeti
 - .NET 10 SDK
+- Node.js 22 LTS
 - MySQL 9.1 (Windows servis `MySQL91` pokrenut), baze `studentplanner` i `studentplanner_test`
   i korisnik `studentplanner`@`localhost` (vidi [PLAN, Faza 1](docs/PLAN.md))
 
@@ -46,7 +47,16 @@ dotnet test                  # unit + integracijski (baza studentplanner_test, M
 i mora odgovarati EF Core paketima u projektu. Popis potrebnih postavki je u
 `backend/StudentPlanner.Api/appsettings.Example.json`; tajne idu samo u user-secrets.
 
-*Frontend: upute slijede.*
+### Frontend
+Preduvjet: Node.js 22 LTS (22.12 ili noviji).
+```powershell
+cd frontend
+npm install
+npm run dev                  # http://localhost:5173 (backend mora biti pokrenut)
+```
+- Vite prosljeđuje `/api/*` backendu na `http://localhost:5282`, pa su frontend i API na istoj adresi.
+- Provjera prije commita: `npm run build`, `npm run lint`, `npm run format:check`
+  (`npm run format` sam preformatira kod prema `.prettierrc`).
 
 ## Korišteni alati
 Claude Code korišten je kao pomoć pri postavljanju projekta, objašnjavanju koncepata i code reviewu.
