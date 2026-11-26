@@ -11,5 +11,8 @@ export function useCurrentUser() {
     queryKey: queryKeys.currentUser,
     queryFn: getCurrentUser,
     staleTime: 5 * 60 * 1000, // 5 min: ne pita server pri svakoj promjeni stranice
+    // Bez ponovnih pokušaja: kad server ne radi, javne stranice (GuestRoute) se prikažu odmah,
+    // a ProtectedRoute odmah nudi "Pokušaj ponovno", umjesto ~3 s čekanja.
+    retry: false,
   })
 }

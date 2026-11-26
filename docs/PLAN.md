@@ -97,7 +97,8 @@ Prioritetnim redom:
 
 Ako kasniš, izbacuje se ovim redom (od prvog prema zadnjem):
 1. upload slike uz obavijest
-2. metrika „predano na vrijeme“ (7.3)
+2. metrika „predano na vrijeme“ (7.3) — tada maknuti i „koliko ih je gotovo na vrijeme“ iz
+   kartice „Produktivnost“ na početnoj (`features/landing/FeaturesSection.tsx`)
 3. arhiviranje semestra (semestar ostaje, samo bez arhive)
 4. ocjene i prosjek
 
@@ -205,8 +206,8 @@ student-planner/
 │   ├── vite.config.ts            # proxy /api → backend
 │   └── src/
 │       ├── main.tsx  App.tsx
-│       ├── routes/               # rute, ProtectedRoute, RoleRoute
-│       ├── layouts/              # AuthLayout, AppLayout (Sidebar + Topbar; i za /admin/*)
+│       ├── routes/               # AppRoutes, GuestRoute, ProtectedRoute, RoleRoute
+│       ├── layouts/              # LandingLayout, AuthLayout, AppLayout (Sidebar + Topbar; i za /admin/*)
 │       ├── components/
 │       │   ├── ui/               # shadcn/ui (generirano)
 │       │   └── shared/           # Tag, EmptyState, ErrorState, ConfirmDialog, …
@@ -881,7 +882,10 @@ Faza se radi u pet featurea, svaki sa svojim testovima i commitom (12.1):
    preusmjerava na `/login` i pamti stranicu za povratak. Odjava ponovno učitava stranicu na
    `/login` (briše sve iz memorije preglednika). Odluka D26.
 4. **2.4 Javna početna stranica** (6.3); zamjenjuje privremenu karticu stanja iz Faze 1.
-   Odlučiti treba li zaseban `LandingLayout` (zaglavlje i podnožje početne).
+   *Rezultat:* `LandingLayout` (zaglavlje s linkovima na sekcije, podnožje) i `features/landing/`
+   (hero, 6 mogućnosti, 4 koraka, poziv na registraciju). Kartica stanja (`features/health/`)
+   uklonjena s frontenda; `GET /api/v1/health` na backendu ostaje. Screenshot dashboarda
+   (6.3, točka 4) dodaje se u Fazi 4 (vidi tamo).
 5. **2.5 Google PoC:** postaviti Google Cloud projekt (11.3) i u testnoj ruti proći OAuth i
    ispisati 5 nadolazećih događaja. Kod ne mora biti lijep, cilj je dokaz da radi.
 
@@ -911,7 +915,8 @@ zaštićene rute su zaštićene, a Google OAuth je dokazano izvediv (ili je odlu
 3. Frontend kalendar: FullCalendar (`daygrid`, `timegrid`, `interaction`), stilovi izvora (6.1),
    klik na prazan termin otvara formu događaja, klik na stavku otvara detalj.
 4. `GET /dashboard` prema pravilima 7.2–7.4 + unit testovi pravila.
-5. Dashboard prema 6.2 (Recharts za grafove).
+5. Dashboard prema 6.2 (Recharts za grafove). **Kad je gotov:** screenshot dashboarda dodati
+   na javnu početnu stranicu (6.3, točka 4 — izostavljeno u 2.4 jer dashboard tada nije postojao).
 6. Ocjene: `PUT /courses/{id}/grade`, `GET /grades/summary`, stranica Ocjene (7.7).
 
 **Gotovo kada:** kalendar prikazuje događaje, rokove i predavanja; dashboard i ocjene

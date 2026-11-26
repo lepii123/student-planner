@@ -5,9 +5,10 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { Roles } from '@/features/auth/roles'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { StatusPage } from '@/features/health/StatusPage'
+import { LandingPage } from '@/features/landing/LandingPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+import { LandingLayout } from '@/layouts/LandingLayout'
 import { GuestRoute } from './GuestRoute'
 import { ProtectedRoute } from './ProtectedRoute'
 import { RoleRoute } from './RoleRoute'
@@ -19,7 +20,9 @@ export function AppRoutes() {
       <Routes>
         {/* Javno, samo za neprijavljene */}
         <Route element={<GuestRoute />}>
-          <Route path="/" element={<StatusPage />} />
+          <Route element={<LandingLayout />}>
+            <Route path="/" element={<LandingPage />} />
+          </Route>
           <Route element={<AuthLayout />}>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
