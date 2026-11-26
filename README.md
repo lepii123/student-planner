@@ -68,7 +68,7 @@ npm install
 npm run dev                  # http://localhost:5173 (backend mora biti pokrenut)
 ```
 - Vite prosljeđuje `/api/*` backendu na `http://localhost:5282`, pa su frontend i API na istoj adresi.
-- Provjera prije commita: `npm run build`, `npm run lint`, `npm run format:check`
+- Provjera prije commita: `npm run build`, `npm run lint`, `npm run test` (Vitest), `npm run format:check`
   (`npm run format` sam preformatira kod prema `.prettierrc`).
 
 ## Korišteni alati

@@ -1,27 +1,78 @@
-/** Greška HTTP poziva: nosi statusni kod, prema kojem sučelje bira hrvatsku poruku (D19). */
-export class ApiError extends Error {
-  readonly status: number
-
-  constructor(status: number) {
-    super(`HTTP ${status}`)
-    this.name = 'ApiError'
-    this.status = status
-  }
+/** Tijelo greške s backenda (ProblemDetails, RFC 9457). */
+export type ProblemDetails = {
+  title?: string
+  status?: number
+  detail?: string
+  /** Greške validacije po polju, npr. { Email: ['…'] } (ključ = naziv svojstva na backendu). */
+  errors?: Record<string, string[]>
 }
 
 /**
- * GET prema našem API-ju. Putanja je relativna na /api/v1 (npr. "/health");
- * u razvoju je Vite proxy prosljeđuje backendu.
- * (Preusmjeravanje 401 → /login dolazi u Fazi 2, s prijavom.)
+ * Greška HTTP poziva. Sučelje prema statusu i `errors` bira hrvatsku poruku (D19);
+ * engleski tekst s backenda se korisniku ne prikazuje.
  */
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, {
-    headers: { Accept: 'application/json' },
+export class ApiError extends Error {
+  readonly status: number
+  readonly errors: Record<string, string[]>
+  /** Sekunde iz headera Retry-After (429), ili null. */
+  readonly retryAfterSeconds: number | null
+
+  constructor(status: number, problem?: ProblemDetails, retryAfterSeconds: number | null = null) {
+    super(problem?.title ?? `HTTP ${status}`)
+    this.name = 'ApiError'
+    this.status = status
+    this.errors = problem?.errors ?? {}
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+}
+
+const BASE_URL = '/api/v1'
+
+/**
+ * Jedan HTTP poziv prema našem API-ju. U razvoju ga Vite proxy prosljeđuje backendu (D4),
+ * pa preglednik sam šalje kolačić za prijavu (ista adresa).
+ */
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      // CSRF zaštita: backend odbija POST/PUT/PATCH/DELETE bez ovog headera (PLAN 10.1).
+      'X-Requested-With': 'XMLHttpRequest',
+      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
   })
 
   if (!response.ok) {
-    throw new ApiError(response.status)
+    throw await toApiError(response)
+  }
+
+  if (response.status === 204) {
+    return undefined as T // npr. odjava: nema tijela
   }
 
   return (await response.json()) as T
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let problem: ProblemDetails | undefined
+  if (response.headers.get('Content-Type')?.includes('json')) {
+    try {
+      problem = (await response.json()) as ProblemDetails
+    } catch {
+      // tijelo nije ispravan JSON — dovoljan je status
+    }
+  }
+
+  const retryAfter = Number(response.headers.get('Retry-After'))
+  return new ApiError(response.status, problem, retryAfter > 0 ? retryAfter : null)
+}
+
+export function apiGet<T>(path: string): Promise<T> {
+  return request<T>('GET', path)
+}
+
+export function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>('POST', path, body)
 }

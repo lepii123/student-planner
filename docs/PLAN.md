@@ -206,7 +206,7 @@ student-planner/
 │   └── src/
 │       ├── main.tsx  App.tsx
 │       ├── routes/               # rute, ProtectedRoute, RoleRoute
-│       ├── layouts/              # LandingLayout, AppLayout (sidebar + topbar), AdminLayout
+│       ├── layouts/              # AuthLayout, AppLayout (Sidebar + Topbar; i za /admin/*)
 │       ├── components/
 │       │   ├── ui/               # shadcn/ui (generirano)
 │       │   └── shared/           # Tag, EmptyState, ErrorState, ConfirmDialog, …
@@ -872,7 +872,16 @@ Faza se radi u pet featurea, svaki sa svojim testovima i commitom (12.1):
    provider čita ispravno — provjereno lockout testom, converter nije potreban.
 3. **2.3 Prijava na frontendu:** React Router, `/login`, `/register`, `apiClient` (401 → `/login`),
    `ProtectedRoute`, `RoleRoute`, `AppLayout` sa sidebarom (6.2).
+   *Rezultat:* paket `react-router` (v7; `react-router-dom` nije potreban); vlastiti mali Sidebar
+   umjesto shadcnove `Sidebar` komponente; administracija koristi isti `AppLayout` (zaseban
+   `AdminLayout` nije potreban); pretraga i „+ Novo“ u topbaru dolaze u Fazi 3. Nakon
+   registracije korisnik ide na prijavu s upisanim e-mailom. Vitest uveden (`npm run test`).
+   „401 → /login“ nije u `apiClient`u nego u `lib/queryClient.ts`: svaki 401 završava sesiju
+   (`lib/session.ts`: korisnik = null, privatni podaci iz cachea obrisani), a `ProtectedRoute`
+   preusmjerava na `/login` i pamti stranicu za povratak. Odjava ponovno učitava stranicu na
+   `/login` (briše sve iz memorije preglednika). Odluka D26.
 4. **2.4 Javna početna stranica** (6.3); zamjenjuje privremenu karticu stanja iz Faze 1.
+   Odlučiti treba li zaseban `LandingLayout` (zaglavlje i podnožje početne).
 5. **2.5 Google PoC:** postaviti Google Cloud projekt (11.3) i u testnoj ruti proći OAuth i
    ispisati 5 nadolazećih događaja. Kod ne mora biti lijep, cilj je dokaz da radi.
 
@@ -1030,6 +1039,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D23 | Uloge (Student, Urednik, Admin) upisuju se **kroz migraciju** (`HasData`, fiksni `Id` i `ConcurrencyStamp`); demo korisnici kroz seeder pri pokretanju (2.2) | Svaka baza nakon `database update` ima uloge, a pokretanje aplikacije ne ovisi o dostupnosti baze (health i dalje javlja `503`). Fiksne vrijednosti sprječavaju lažne promjene u novim migracijama. Demo korisnici trebaju lozinke iz user-secrets, pa ne mogu u migraciju |
 | D24 | E-mail pri registraciji smije sadržavati samo engleska slova, brojke i `. _ - + @` | Korisničko ime je e-mail, a Identity u korisničkom imenu zadano dopušta upravo te znakove; bez pravila bi „ana.anić@…“ prošao provjeru oblika i pao tek u Identityju s nejasnom greškom. Hrvatski e-mailovi u praksi ne koriste dijakritike. Greška ide u `errors.Email`, a frontend prikazuje hrvatsku poruku uz polje |
 | D25 | Zaključan račun pri prijavi vraća **`429`** (ne `401`), kao i rate limit; oba s headerom **`Retry-After`**. Zahtjev bez `X-Requested-With` vraća **`400`** (za sve POST/PUT/PATCH/DELETE, ne samo `/api`). ProblemDetails bez standardnog naslova dobiva engleski naziv statusa (npr. „Too Many Requests“) | `429`: korisnik treba znati zašto ne može ući („Previše neuspjelih pokušaja, pokušaj za 5 minuta“); to otkriva postojanje računa, ali to ionako otkriva registracija (`409`). `Retry-After`: zaključavanje traje 5 min, a rate limit najviše 1 min, pa frontend vrijeme u poruci uzima iz headera. `400`: kao ugrađena antiforgery zaštita u ASP.NET-u. Naslov: okvir nema zadani naslov za `429`, a D19 traži standardni engleski |
+| D26 | Frontend sesija: trenutni korisnik je u TanStack Query cacheu (`['auth','me']`), ne u `localStorage`; svaki `401` završava sesiju (`lib/session.ts`; i `401` na `/auth/me`, koji vraća `null`), a `ProtectedRoute`/`GuestRoute` preusmjeravaju prema njemu; prijava briše podatke prethodnog korisnika; **odjava ponovno učitava stranicu** na `/login`, ali samo kad je uspjela ili je sesija već istekla (`401`) — kod mrežne greške ili `500` kolačić je još valjan, pa se prikazuje „Odjava nije uspjela“. Vlastiti mali Sidebar; administracija u istom `AppLayout`u | Jedno mjesto istine o prijavi, bez tajni u pregledniku (kolačić je `HttpOnly`). Ponovno učitavanje kod odjave najjednostavnije i bez utrka briše sve podatke prethodnog korisnika iz memorije. Gotova shadcn `Sidebar` komponenta je velika (mobilni prikaz, sklapanje), a to ne treba (D9) |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

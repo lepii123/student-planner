@@ -1,0 +1,56 @@
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { ComingSoonPage } from '@/components/shared/ComingSoonPage'
+import { NotFoundPage } from '@/components/shared/NotFoundPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { RegisterPage } from '@/features/auth/RegisterPage'
+import { Roles } from '@/features/auth/roles'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { StatusPage } from '@/features/health/StatusPage'
+import { AppLayout } from '@/layouts/AppLayout'
+import { AuthLayout } from '@/layouts/AuthLayout'
+import { GuestRoute } from './GuestRoute'
+import { ProtectedRoute } from './ProtectedRoute'
+import { RoleRoute } from './RoleRoute'
+
+/** Sve rute aplikacije na jednom mjestu (PLAN 6.4). */
+export function AppRoutes() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Javno, samo za neprijavljene */}
+        <Route element={<GuestRoute />}>
+          <Route path="/" element={<StatusPage />} />
+          <Route element={<AuthLayout />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
+        </Route>
+
+        {/* Samo za prijavljene */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppLayout />}>
+            <Route path="/app" element={<DashboardPage />} />
+            <Route path="/app/calendar" element={<ComingSoonPage title="Kalendar" />} />
+            <Route path="/app/semesters" element={<ComingSoonPage title="Kolegiji" />} />
+            <Route path="/app/tasks" element={<ComingSoonPage title="Zadaci" />} />
+            <Route path="/app/grades" element={<ComingSoonPage title="Ocjene" />} />
+            <Route path="/app/announcements" element={<ComingSoonPage title="Obavijesti" />} />
+            <Route path="/app/settings" element={<ComingSoonPage title="Postavke" />} />
+
+            <Route element={<RoleRoute roles={[Roles.Editor, Roles.Admin]} />}>
+              <Route
+                path="/admin/announcements"
+                element={<ComingSoonPage title="Uređivanje obavijesti" />}
+              />
+            </Route>
+            <Route element={<RoleRoute roles={[Roles.Admin]} />}>
+              <Route path="/admin/users" element={<ComingSoonPage title="Korisnici" />} />
+            </Route>
+          </Route>
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}
