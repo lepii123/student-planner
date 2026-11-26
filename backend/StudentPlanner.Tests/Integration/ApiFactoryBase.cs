@@ -42,6 +42,10 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
             ["ConnectionStrings:Default"] = ConnectionString,
             ["DemoUsers:Enabled"] = "false",                 // testovi sami stvaraju korisnike
             ["RateLimiting:Auth:PermitLimit"] = "100000",    // inače bi testovi udarili u limit
+            // Lažne Google postavke: testovi nikad ne koriste prave iz user-secrets i ne zovu Google.
+            ["Google:ClientId"] = TestGoogle.ClientId,
+            ["Google:ClientSecret"] = "test-client-secret",
+            ["Google:RedirectUri"] = TestGoogle.RedirectUri,
         };
         AddSettings(settings);
 

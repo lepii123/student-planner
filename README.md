@@ -36,6 +36,22 @@ dotnet run --launch-profile http
 - Zahtjevi koji mijenjaju podatke (POST/PUT/PATCH/DELETE) moraju imati header
   `X-Requested-With: XMLHttpRequest` (zaštita od CSRF-a); u Scalaru/Brunu ga treba dodati ručno.
 
+### Google Calendar (povezivanje)
+1. U [Google Cloud Consoleu](https://console.cloud.google.com) napraviti projekt, uključiti
+   **Google Calendar API**, postaviti OAuth consent screen (External, Testing, svoj račun kao
+   test korisnik, scope `calendar.readonly`) i napraviti OAuth klijent (Web application) s
+   redirect URI-jem `http://localhost:5173/api/v1/integrations/google/callback` (PLAN 11.3).
+2. Upisati klijent u user-secrets (u `backend/StudentPlanner.Api`):
+   ```powershell
+   dotnet user-secrets set "Google:ClientId" "<client-id>.apps.googleusercontent.com"
+   dotnet user-secrets set "Google:ClientSecret" "<client-secret>"
+   ```
+3. Provjera (proof of concept): prijavljen u aplikaciju otvoriti
+   http://localhost:5173/api/v1/integrations/google/connect — nakon dozvole u Googleu preglednik
+   prikaže 5 nadolazećih događaja iz primarnog kalendara.
+
+U načinu Testing Google poništava dozvolu nakon 7 dana; tada se ponovno poveže.
+
 ### Demo računi
 Pri pokretanju u razvoju aplikacija stvara demo račune (ako ne postoje), s lozinkom iz
 user-secrets `DemoUsers:Password`:

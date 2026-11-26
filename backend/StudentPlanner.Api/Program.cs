@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using StudentPlanner.Api.Configuration;
 using StudentPlanner.Api.Data;
+using StudentPlanner.Api.Integrations.GoogleCalendar;
 using StudentPlanner.Api.Middleware;
 using StudentPlanner.Api.Services;
 
@@ -49,6 +50,10 @@ builder.Services.AddAuthRateLimiting();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HealthService>();
 builder.Services.AddScoped<AuthService>();
+
+// Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
+builder.Services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);
+builder.Services.AddScoped<GoogleCalendarPocService>();
 
 // ProblemDetails (RFC 9457) kao jedini oblik greške u API-ju.
 builder.Services.AddProblemDetails(options =>

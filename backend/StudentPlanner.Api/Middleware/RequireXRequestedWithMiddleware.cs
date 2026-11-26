@@ -9,6 +9,9 @@ namespace StudentPlanner.Api.Middleware;
 /// Bez headera: 400 ProblemDetails. Vrijedi za sve putanje (aplikacija nema drugih endpointa
 /// koji mijenjaju podatke), pa nema dvojbe oko pisanja putanje (/api, /API, //api…).
 /// GET zahtjevi ne smiju mijenjati podatke — samo zato ih ova zaštita smije preskočiti.
+/// Jedina svjesna iznimka je Google OAuth callback (GET /api/v1/integrations/google/callback):
+/// povratak s Googlea je obično preusmjeravanje preglednika i ne može nositi ovaj header, pa ga
+/// umjesto toga štiti jednokratni OAuth state (Integrations/GoogleCalendar/GoogleOAuthState.cs).
 /// </summary>
 public sealed class RequireXRequestedWithMiddleware(RequestDelegate next)
 {

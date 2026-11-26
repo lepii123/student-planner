@@ -623,6 +623,9 @@ prije obrade; greške se vraćaju kao ProblemDetails `400`. Shema je dostupna i 
 - Oba `429` (zaključan račun i rate limit) imaju header `Retry-After` (sekunde); frontend prema
   njemu piše „pokušaj za 5 minuta“ ili „pokušaj za 1 minutu“ (D25).
 - Zahtjev koji mijenja podatke bez `X-Requested-With: XMLHttpRequest` dobiva `400` (D25).
+  Svjesna iznimka: Google OAuth callback je `GET` (povratak s Googlea je obično preusmjeravanje
+  i ne može nositi header), a štiti ga jednokratni OAuth `state` (10.3). U Fazi 6 taj callback
+  sprema vezu u bazu — i dalje samo uz ispravan `state`.
 - Lozinka: najmanje 8 znakova, barem jedno slovo i broj.
 - E-mail pri registraciji: samo engleska slova, brojke i `. _ - + @` (bez č/ć/š/ž i razmaka, D24).
 - Prijava je trajna: kolačić vrijedi 14 dana i produljuje se uz korištenje (sliding expiration).
@@ -698,6 +701,13 @@ događajima, rokovima i predavanjima. Korisnik ne mora otvarati Google da vidi s
    proxy), npr. `http://localhost:5173/api/v1/integrations/google/callback`, da kolačić
    prijave i OAuth tok budu na istoj adresi. U produkciji dodati i produkcijski URI.
 4. `Google:ClientId` i `Google:ClientSecret` u user-secrets.
+
+Client ID i secret identificiraju **aplikaciju**, ne korisnika: čiji se kalendar čita odlučuje
+korisnik kad se pri povezivanju prijavi svojim Google računom i da dozvolu (svaki korisnik
+aplikacije veže svoj račun, 8.1 `GoogleCalendarConnection`). U načinu **Testing** povezati se
+mogu samo računi upisani pod **Audience → Test users** (do 100); ostali dobiju Googleovu poruku
+„Pristup je blokiran … 403 access_denied“ i ne vraćaju se u aplikaciju. Za projekt i obranu to
+je dovoljno; javna objava traži Googleovu provjeru aplikacije (izvan opsega).
 
 ### 11.4 Tok
 
@@ -888,6 +898,13 @@ Faza se radi u pet featurea, svaki sa svojim testovima i commitom (12.1):
    (6.3, točka 4) dodaje se u Fazi 4 (vidi tamo).
 5. **2.5 Google PoC:** postaviti Google Cloud projekt (11.3) i u testnoj ruti proći OAuth i
    ispisati 5 nadolazećih događaja. Kod ne mora biti lijep, cilj je dokaz da radi.
+   *Rezultat:* **Google OAuth dokazano izvediv — plan B (11.7) nije potreban.** Google Cloud
+   projekt i OAuth klijent (Testing, `calendar.readonly`, redirect preko Vite adrese) postavljeni;
+   `GET /integrations/google/connect` (state u `HttpOnly` kolačiću, 10 min) → Google →
+   `GET /integrations/google/callback` (state provjeren u konstantnom vremenu i vrijedi jednom)
+   vraća 5 nadolazećih događaja iz primarnog kalendara. Token se u PoC-u ne sprema; adrese su već
+   konačne (9.2), pa u Fazi 6 `GoogleCalendarPocController`/`Service` zamjenjuje prava integracija
+   (enkriptirani refresh token, status veze, odspajanje, prikaz u kalendaru).
 
 **Gotovo kada:** početna stranica je gotova, korisnik se registrira, prijavi i odjavi,
 zaštićene rute su zaštićene, a Google OAuth je dokazano izvediv (ili je odlučeno ići na plan B).
@@ -935,7 +952,15 @@ Admin promijeni ulogu i deaktivira korisnika, a promjena djeluje odmah.
 
 ### Faza 6 — Google Calendar
 
-1. Pretvoriti PoC u pravi kod u `Integrations/GoogleCalendar/` (11.4).
+1. Pretvoriti PoC u pravi kod u `Integrations/GoogleCalendar/` (11.4). Iz reviewa PoC-a (2.5):
+   - zadržati `prompt=consent` (PoC ga već ima) i provjeriti da `token.RefreshToken` nije `null`
+     prije spremanja; ako zatreba, staru PoC dozvolu ukloniti na myaccount.google.com/permissions;
+   - provjeriti `token.Scope`: ako je korisnik na Googleovu ekranu odznačio kalendar, vratiti
+     „dozvola nije dana“ (`400`), a ne „Google nedostupan“ (`502`);
+   - vezati `state` uz prijavljenog korisnika (npr. `IDataProtector` nad `userId:state`), da odjava
+     pa prijava drugog korisnika usred povezivanja ne spoji Google račun krivom korisniku;
+   - `GoogleAuthorizationCodeFlow` je thread-safe: jedan za aplikaciju (singleton), ne po zahtjevu;
+   - timeout prema Googleu 5 s (11.5).
 2. Uključiti Google izvor u `CalendarService`, s cacheom i timeoutom.
 3. Obrada grešaka i `sources.google` (11.5); bannere na frontendu.
 4. Stranica Postavke: status veze, poveži, odspoji.
