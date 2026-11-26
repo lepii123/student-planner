@@ -53,7 +53,7 @@ vlastiti događaji + rokovi zadataka + predavanja iz rasporeda + događaji iz Go
 | O1 | **Javna početna stranica**: što aplikacija nudi, kratke upute „kako koristiti“ u nekoliko koraka, gumbi za registraciju i prijavu |
 | O2 | Registracija, prijava, odjava, profil; sve ostalo dostupno samo prijavljenima |
 | O3 | Uloge: Student, Urednik, Admin |
-| O4 | **Semestri**: CRUD, aktivni semestar, arhiviranje starih |
+| O4 | **Semestri**: CRUD, status iz datuma (nadolazeći/tekući/završen), trenutni semestar |
 | O5 | **Kolegiji** unutar semestra: CRUD, boja, kratica, **ECTS** |
 | O6 | **Raspored predavanja** po kolegiju: dan, vrijeme, vrsta (predavanje/vježbe/seminar), dvorana; automatski se ponavlja svaki tjedan do kraja semestra |
 | O7 | **Zadaci**: tip (zadaća, ispit, kolokvij, seminar, projekt…), rok, prioritet, status, procjena trajanja, **podzadaci** |
@@ -99,8 +99,9 @@ Ako kasniš, izbacuje se ovim redom (od prvog prema zadnjem):
 1. upload slike uz obavijest
 2. metrika „predano na vrijeme“ (7.3) — tada maknuti i „koliko ih je gotovo na vrijeme“ iz
    kartice „Produktivnost“ na početnoj (`features/landing/FeaturesSection.tsx`)
-3. arhiviranje semestra (semestar ostaje, samo bez arhive)
-4. ocjene i prosjek
+3. ocjene i prosjek
+
+(Arhiviranje semestra je uklonjeno iz opsega odlukom D32 — status se računa iz datuma.)
 
 **Nikad se ne reže:** prijava i uloge, CRUD kolegija i zadataka, kalendar s Google prikazom,
 CMS obavijesti, JSON Schema, sigurnosni test, README.
@@ -176,7 +177,7 @@ React SPA (Vite)  ── /api/* ──►  ASP.NET Core Web API  ──►  MySQ
 1. FullCalendar traži `GET /api/v1/calendar?from=2026-11-23&to=2026-11-30`.
 2. Backend provjerava prijavu (inače `401`).
 3. `CalendarService` skuplja za prijavljenog korisnika:
-   vlastite događaje, zadatke s rokom u rasponu, termine iz rasporeda za aktivni semestar
+   vlastite događaje, zadatke s rokom u rasponu, termine iz rasporeda za trenutni semestar
    (generirane u letu) i Google događaje (živi poziv prema Googleu, kratki cache).
 4. Ako Google ne odgovori, ostali izvori se ipak vrate, a u odgovoru piše `google: "unavailable"`.
 5. Frontend prikazuje sve u jednom kalendaru; svaki izvor ima svoj stil, a Google događaji su samo za čitanje.
@@ -240,7 +241,9 @@ student-planner/
     │   ├── Migrations/
     │   ├── Schemas/                      # JSON Schema datoteke
     │   ├── Integrations/GoogleCalendar/  # OAuth + dohvat događaja
-    │   ├── Middleware/                   # globalna obrada grešaka
+    │   ├── Configuration/                # postavke i registracija (Identity, rate limit, Google)
+    │   ├── Extensions/                   # pomoćne proširene metode (npr. User.GetUserId())
+    │   ├── Middleware/                   # obrada grešaka, X-Requested-With, odgovori kolačića
     │   ├── storage/uploads/              # slike obavijesti (u .gitignore, NE u wwwroot)
     │   └── wwwroot/                      # React build u produkciji (generirano)
     └── StudentPlanner.Tests/
@@ -308,7 +311,7 @@ Prijavljeni korisnik koji otvori `/` preusmjerava se na `/app`.
 | `/login`, `/register` | Prijava, registracija | javno |
 | `/app` | Dashboard | Student+ |
 | `/app/calendar` | Kalendar | Student+ |
-| `/app/semesters` | Semestri (aktivni, arhivirani) | Student+ |
+| `/app/semesters` | Semestri (tekući i nadolazeći, završeni) | Student+ |
 | `/app/courses/:id` | Kolegij: raspored, zadaci, ocjena | Student+ |
 | `/app/tasks`, `/app/tasks/:id` | Popis zadataka s filtrima, detalj s podzadacima | Student+ |
 | `/app/grades` | Ocjene, ECTS, prosjek | Student+ |
@@ -389,16 +392,31 @@ povijesti statusa (odluka D15).
 
 ### 7.6 Semestri
 
-- Korisnik ima više semestara; **najviše jedan je aktivan** (`IsActive`), a čim postoji barem
-  jedan nearhivirani semestar, točno jedan je aktivan.
-- Prvi semestar koji korisnik napravi automatski postaje aktivan. `POST /semesters/{id}/activate`
-  aktivira odabrani i deaktivira prethodni (u istoj transakciji).
-- Arhivirani semestar ne može biti aktivan; arhiviranje aktivnog semestra ga deaktivira.
+- **Status se računa iz datuma**, ne postavlja se ručno (nema aktiviranja ni arhiviranja, D32):
+  **nadolazeći** (početak u budućnosti), **tekući** (danas je između prvog i zadnjeg dana,
+  uključivo), **završen** (zadnji dan je prošao). „Danas“ je u zoni korisnika (`UserClock`).
+- Semestri istog korisnika **ne smiju se preklapati** (ni jednim danom; inače `400` uz `StartDate`),
+  pa je tekući najviše jedan.
+- **Trenutni semestar** (`GET /semesters/current`; popis kolegija, kalendar, dashboard) je tekući;
+  ako ga nema (ispitni rok, ljeto) najbliži nadolazeći; inače zadnji završeni; inače `404`.
+- Semestar je razdoblje **nastave** (bez ispitnih rokova): uobičajeno **16 tjedana**, dopušteno
+  **12–18 tjedana** (brojeći prvi i zadnji dan; inače `400` uz `EndDate`). Forma nakon odabira
+  početka sama postavi kraj na 16 tjedana; kraj se može pomaknuti. Ispiti su zadaci s vlastitim
+  rokom i smiju pasti i nakon kraja semestra (D29).
+- Naziv se bira: **Zimski / Ljetni + akademska godina** („Zimski semestar 2026./2027.“) uz
+  prijedlog početka (zimski: prvi ponedjeljak u listopadu, ljetni: prvi ponedjeljak u ožujku),
+  ili **Drugo** s vlastitim nazivom (npr. ljetna škola) (D29).
+- **Prošli semestri** mogu se i stvarati i uređivati: student koji aplikaciju počne koristiti
+  kasnije (npr. na 3. godini) unosi ranije semestre, kolegije i ocjene da ima ukupni prosjek
+  (7.7). Izbornik akademske godine nudi sljedeću, tekuću i 6 prošlih (D31).
+- Poznato ograničenje: dva *istovremena* zahtjeva mogla bi zaobići provjeru preklapanja —
+  MySQL nema ograničenje koje bi to spriječilo u bazi. Za osobni planer je to prihvatljivo.
 - Kolegij se ne može napraviti bez semestra; prazno stanje na dashboardu vodi korisnika na
   „Napravi prvi semestar“.
-- Kalendar i dashboard prikazuju predavanja samo iz aktivnog semestra.
-- Arhivirani semestar se ne prikazuje u izbornicima, ali njegovi kolegiji i ocjene ostaju
-  u izračunu ukupnog prosjeka.
+- Kalendar i dashboard prikazuju predavanja trenutnog semestra; termini se ionako generiraju
+  samo između početka i kraja nastave (7.5), pa u pauzi između semestara nema predavanja.
+- Stranica Semestri prikazuje „Tekući i nadolazeći“ te „Završeni“. Završeni ostaju zbog
+  kolegija i ocjena u ukupnom prosjeku.
 
 ### 7.7 Ocjene i prosjek
 
@@ -421,7 +439,8 @@ Trenuci u vremenu spremaju se u **UTC** (`...AtUtc`). Rokovi i raspored spremaju
 `DisplayName`, `IsActive`, `TimeZoneId` (zadano `Europe/Zagreb`), `CreatedAtUtc`
 
 **Semester**
-`Id`, `UserId`, `Name` (npr. „Zimski 2026./2027.“), `StartDate`, `EndDate`, `IsActive`, `IsArchived`,
+`Id`, `UserId`, `Name` (npr. „Zimski semestar 2026./2027.“, D29), `StartDate`, `EndDate`
+(status nadolazeći/tekući/završen se računa iz datuma, ne sprema, D32),
 `CreatedAtUtc`, `UpdatedAtUtc`. Pravilo: `EndDate > StartDate`.
 
 **Course**
@@ -478,7 +497,7 @@ Pravilo: `EndTime > StartTime`.
 
 | Brisanje | Posljedica |
 |---|---|
-| Semestar | zabranjeno dok ima kolegija (`409`); prvo arhivirati ili obrisati kolegije |
+| Semestar | briše i **svoje kolegije** (a time i njihov raspored; zadaci i događaji tih kolegija ostaju s `CourseId = null`, kao kod brisanja kolegija); potvrda na frontendu mora to jasno reći (D34) |
 | Kolegij | briše raspored; zadacima i događajima postavlja `CourseId = null` |
 | Zadatak | briše podzadatke |
 | Kategorija obavijesti | zabranjeno dok ima obavijesti (`409`) |
@@ -532,7 +551,7 @@ vraća middleware kad nedostaje `X-Requested-With` (10.1, D25).
 `PUT /auth/me` (ime, vremenska zona)
 
 **Semestri**: `GET/POST /semesters`, `GET/PUT/DELETE /semesters/{id}`,
-`POST /semesters/{id}/archive`, `POST /semesters/{id}/activate`
+`GET /semesters/current` (trenutni semestar, 7.6)
 
 **Kolegiji**: `GET /courses?semesterId=`, `POST /courses`, `GET/PUT/DELETE /courses/{id}`,
 `PUT /courses/{id}/grade`
@@ -911,16 +930,28 @@ zaštićene rute su zaštićene, a Google OAuth je dokazano izvediv (ili je odlu
 
 ### Faza 3 — Semestri, kolegiji, raspored i zadaci
 
-1. Entiteti `Semester`, `Course`, `CourseScheduleSlot`, `TaskItem`, `Subtask` + migracija.
-   Prije prvog DTO-a s `…AtUtc`: globalni converter u `ConfigureConventions` koji `DateTime`
-   iz baze čita kao `Kind = Utc` (inače JSON izlazi bez `Z`), po uzoru na D20, i zapis odluke.
-2. Servisi s provjerom vlasništva, DTO-i, validacija; pravila iz 7.1, 7.2, 7.6.
-3. Kontroleri prema 9.2, filtri i straničenje, `PATCH /tasks/{id}/status`.
-4. JSON Schema za `POST /tasks` + `GET /schemas/create-task` + primjeri u `api-tests/`.
-5. **Integracijski testovi vlasništva** (10.4) na bazi `studentplanner_test` (testovi je brišu i
-   migriraju na početku pokretanja).
-6. Frontend: semestri, detalj kolegija (raspored + zadaci), popis zadataka s filtrima i
-   pretragom, forma zadatka, kartica zadatka, detalj s podzadacima.
+Faza se radi u šest featurea; svaki ima backend, frontend (gdje ga ima), testove i svoj commit
+(12.1). Svaki endpoint s privatnim podacima ima **integracijski test vlasništva** (10.4: tuđi
+zapis → `404`) na bazi `studentplanner_test`.
+
+1. **3.1 Semestri:** globalni UTC converter za `DateTime` (D27, prije prvog DTO-a s `…AtUtc`);
+   entitet `Semester` + migracija; zajednički `ServiceResult` za servise; pravila 7.6
+   (status iz datuma, bez preklapanja, trenutni semestar — D32; trajanje i naziv — D29);
+   `GET/POST /semesters`, `GET /semesters/current`, `GET/PUT/DELETE /semesters/{id}`; frontend
+   stranica Semestri (tekući i nadolazeći / završeni, forma s biračem datuma, brisanje s potvrdom).
+2. **3.2 Kolegiji:** entitet `Course` + migracija, CRUD, `GET /courses?semesterId=`; brisanje
+   semestra briše i njegove kolegije (8.3, D34 — potvrda brisanja to navodi, npr. „i 5 kolegija“);
+   frontend: kolegiji unutar semestra, osnovna stranica kolegija.
+3. **3.3 Raspored kolegija:** `CourseScheduleSlot` + migracija, CRUD pod `/courses/{id}/schedule`
+   (`EndTime > StartTime`, parni/neparni tjedan); prikaz i uređivanje na stranici kolegija.
+   Generiranje termina u kalendaru je Faza 4.
+4. **3.4 Zadaci — backend:** `TaskItem` + `Subtask` + migracija, CRUD, `PATCH /tasks/{id}/status`
+   (`CompletedAtUtc`), filtri, pretraga, straničenje; pravila 7.1 i 7.2 („kasni“, „hitno“) uz
+   unit testove.
+5. **3.5 JSON Schema + Bruno:** validacija `POST /tasks` shemom (9.3), `GET /schemas/create-task`,
+   Bruno kolekcija u `api-tests/` s valjanim i nevaljanim primjerom.
+6. **3.6 Zadaci — frontend:** popis s filtrima i pretragom, kartica zadatka (tagovi, „Kasni“),
+   forma, detalj s podzadacima, zadaci na stranici kolegija; pretraga i „+ Novo“ u topbaru (2.3).
 
 **Gotovo kada:** pun CRUD radi kroz sučelje, podaci ostaju nakon restarta, sigurnosni testovi prolaze.
 
@@ -1070,6 +1101,14 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D24 | E-mail pri registraciji smije sadržavati samo engleska slova, brojke i `. _ - + @` | Korisničko ime je e-mail, a Identity u korisničkom imenu zadano dopušta upravo te znakove; bez pravila bi „ana.anić@…“ prošao provjeru oblika i pao tek u Identityju s nejasnom greškom. Hrvatski e-mailovi u praksi ne koriste dijakritike. Greška ide u `errors.Email`, a frontend prikazuje hrvatsku poruku uz polje |
 | D25 | Zaključan račun pri prijavi vraća **`429`** (ne `401`), kao i rate limit; oba s headerom **`Retry-After`**. Zahtjev bez `X-Requested-With` vraća **`400`** (za sve POST/PUT/PATCH/DELETE, ne samo `/api`). ProblemDetails bez standardnog naslova dobiva engleski naziv statusa (npr. „Too Many Requests“) | `429`: korisnik treba znati zašto ne može ući („Previše neuspjelih pokušaja, pokušaj za 5 minuta“); to otkriva postojanje računa, ali to ionako otkriva registracija (`409`). `Retry-After`: zaključavanje traje 5 min, a rate limit najviše 1 min, pa frontend vrijeme u poruci uzima iz headera. `400`: kao ugrađena antiforgery zaštita u ASP.NET-u. Naslov: okvir nema zadani naslov za `429`, a D19 traži standardni engleski |
 | D26 | Frontend sesija: trenutni korisnik je u TanStack Query cacheu (`['auth','me']`), ne u `localStorage`; svaki `401` završava sesiju (`lib/session.ts`; i `401` na `/auth/me`, koji vraća `null`), a `ProtectedRoute`/`GuestRoute` preusmjeravaju prema njemu; prijava briše podatke prethodnog korisnika; **odjava ponovno učitava stranicu** na `/login`, ali samo kad je uspjela ili je sesija već istekla (`401`) — kod mrežne greške ili `500` kolačić je još valjan, pa se prikazuje „Odjava nije uspjela“. Vlastiti mali Sidebar; administracija u istom `AppLayout`u | Jedno mjesto istine o prijavi, bez tajni u pregledniku (kolačić je `HttpOnly`). Ponovno učitavanje kod odjave najjednostavnije i bez utrka briše sve podatke prethodnog korisnika iz memorije. Gotova shadcn `Sidebar` komponenta je velika (mobilni prikaz, sklapanje), a to ne treba (D9) |
+| D27 | Svaki `DateTime` iz baze čita se kao **UTC** (`Kind = Utc`) — globalni converter u `AppDbContext.ConfigureConventions` (`Data/Converters/UtcDateTimeConverter.cs`), po uzoru na D20; u modelu se `DateTime` koristi samo za trenutke (`…AtUtc`) | MySQL `datetime` ne pamti vremensku zonu, pa ga driver čita kao `Unspecified` i JSON izlazi bez `Z`; frontend bi takvo vrijeme protumačio kao lokalno i pomaknuo ga za sat-dva |
+| D28 | ~~Ručno aktiviranje i arhiviranje semestra (pravila aktivnog semestra)~~ — **zamijenjeno odlukom D32** | Iz ručnog testa: „Postavi kao aktivan“ i „Arhiviraj“ duplirali su ono što datumi već govore (tekući / završen) |
+| D29 | Semestar: trajanje **12–18 tjedana** (uobičajeno 16; kraj se predlaže automatski), provjera i na frontendu i na backendu (`SemesterRules`); naziv **Zimski/Ljetni + akademska godina** ili „Drugo“ s vlastitim nazivom | Iz ručnog testa: slobodan naziv propuštao je bilo što (npr. ime osobe), a semestar od 3 tjedna je očita greška. Nastava traje oko 16 tjedana, a fakulteti kreću tjedan ranije ili kasnije, pa je 12–18 sigurnosni raspon. Ispitni rokovi nisu dio semestra. U bazi ostaje obično polje `Name` (bez promjene sheme) |
+| D30 | Datumi se prikazuju kao **dd/MM/yyyy** („03/11/2026“); u formama vlastiti birač datuma (`components/shared/DatePicker`: shadcn Calendar + Popover, `react-day-picker`, hrvatski nazivi, tjedan od ponedjeljka) | Želja korisnika. Ugrađeno `<input type="date">` format uzima iz jezika preglednika (npr. MM/dd/yyyy), pa se ne može ujednačiti |
+| D31 | **Svi semestri se mogu uređivati, i prošli.** *(Promjena: prvotno su završeni bili zaključani.)* | Uz unos prošlih semestara (student koji aplikaciju počne koristiti na 3. godini) zaključavanje bi bilo zamka: pogrešan datum prošlog semestra ne bi se mogao ispraviti, a brisanje je zabranjeno čim semestar ima kolegije (8.3). Uređivanje ne mijenja kolegije ni ocjene. Izbornik godine zato nudi i 6 prošlih akademskih godina |
+| D32 | **Status semestra računa se iz datuma** (nadolazeći / tekući / završen, „danas“ u zoni korisnika — `UserClock`); nema `IsActive`/`IsArchived`, aktiviranja ni arhiviranja; semestri istog korisnika **ne smiju se preklapati** (`400`); „trenutni semestar“ (`GET /semesters/current`) = tekući, inače najbliži nadolazeći, inače zadnji završeni | Prijedlog korisnika nakon ručnog testa: ručne radnje su duplirale datume i dopuštale nelogična stanja (aktivan semestar koji je završio). Bez preklapanja je tekući jednoznačan. Manje stanja u bazi, manje pravila i manje koda; arhiviranje je maknuto i s popisa za rezanje (2.4) |
+| D34 | **Brisanje semestra briše i njegove kolegije** (s rasporedom); zadaci i događaji tih kolegija ostaju bez kolegija (`CourseId = null`). *(Promjena: prvotno 8.3 — zabranjeno dok semestar ima kolegija, `409`.)* | Odluka korisnika: ako semestar briše, njegovi kolegiji mu više nisu bitni. Uz D31 (uređivanje i prošlih) više ne treba zaštita od zaglavljenog semestra; zadaci ostaju jer mogu biti važni i bez kolegija. Ostvaruje se u 3.2, uz jasnu potvrdu na frontendu |
+| D33 | Enumi u JSON-u su **tekst** („current“), ne broj — atribut `[JsonConverter(JsonStringEnumConverter<T>)]` i `[JsonStringEnumMemberName]` na samom enumu | Čitljiv API i stabilan ugovor (redoslijed članova enuma ne mijenja odgovor); atribut na tipu vrijedi i u odgovorima, i u testovima, i u OpenAPI dokumentu |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

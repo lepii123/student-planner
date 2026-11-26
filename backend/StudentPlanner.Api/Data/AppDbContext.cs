@@ -31,5 +31,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         configurationBuilder.Properties<TimeOnly>()
             .HaveConversion<TimeOnlyConverter>()
             .HaveColumnType("time");
+
+        // Odluka D27: svaki DateTime (trenutak, …AtUtc) čita se iz baze kao UTC.
+        configurationBuilder.Properties<DateTime>()
+            .HaveConversion<UtcDateTimeConverter>();
     }
+
+    public DbSet<Semester> Semesters => Set<Semester>();
 }

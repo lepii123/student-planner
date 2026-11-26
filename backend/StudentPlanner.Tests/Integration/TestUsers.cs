@@ -42,6 +42,15 @@ public static class TestUsers
     public static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password = Password) =>
         client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));
 
+    /// <summary>Novi korisnik s ulogom i HttpClient na kojem je već prijavljen (svoj kolačić).</summary>
+    public static async Task<HttpClient> LoggedInClientAsync(ApiFactoryBase api, string role = Roles.Student)
+    {
+        var client = api.CreateApiClient();
+        var email = await CreateAsync(api.Services, role);
+        (await LoginAsync(client, email)).EnsureSuccessStatusCode();
+        return client;
+    }
+
     private static async Task WithUserManagerAsync(IServiceProvider services, Func<UserManager<AppUser>, Task> action)
     {
         using var scope = services.CreateScope();

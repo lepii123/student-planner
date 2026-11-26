@@ -1,0 +1,40 @@
+using Microsoft.EntityFrameworkCore;
+using StudentPlanner.Api.Data;
+
+namespace StudentPlanner.Api.Services;
+
+/// <summary>
+/// "Danas" u vremenskoj zoni korisnika (AppUser.TimeZoneId, zadano Europe/Zagreb). Lokalni datum
+/// je važan za pravila koja ovise o danu: status semestra (D32), a kasnije "kasni" i "hitno" (7.2).
+/// </summary>
+public sealed class UserClock(AppDbContext db, TimeProvider timeProvider, ILogger<UserClock> logger)
+{
+    private const string DefaultTimeZoneId = "Europe/Zagreb";
+
+    public async Task<DateOnly> TodayAsync(string userId)
+    {
+        var timeZoneId = await db.Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.TimeZoneId)
+            .SingleOrDefaultAsync() ?? DefaultTimeZoneId;
+
+        var now = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), FindZone(timeZoneId));
+        return DateOnly.FromDateTime(now.DateTime);
+    }
+
+    // Neispravna zona (npr. kad se uvede promjena u Postavkama) ne smije srušiti zahtjev (500):
+    // zapisuje se upozorenje i koristi zadana zona.
+    private TimeZoneInfo FindZone(string timeZoneId)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        }
+        // NotFound: zona ne postoji; Invalid: podaci o zoni na računalu su oštećeni.
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            logger.LogWarning("Neispravna vremenska zona {TimeZoneId}; koristi se {Default}.", timeZoneId, DefaultTimeZoneId);
+            return TimeZoneInfo.FindSystemTimeZoneById(DefaultTimeZoneId);
+        }
+    }
+}

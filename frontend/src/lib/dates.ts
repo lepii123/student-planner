@@ -1,0 +1,32 @@
+import { addDays, format, parseISO } from 'date-fns'
+
+/**
+ * Lokalni datumi (DateOnly na backendu) putuju kao tekst "yyyy-MM-dd". parseISO taj oblik tumači
+ * kao lokalni dan (ne UTC), pa se datum nikad ne pomiče zbog vremenske zone.
+ * Prikaz korisniku je dd/MM/yyyy (D30).
+ */
+
+/** "2026-11-03" → "03/11/2026" */
+export function formatDate(isoDate: string): string {
+  return format(parseISO(isoDate), 'dd/MM/yyyy')
+}
+
+/** "03/11/2026 – 23/11/2026" */
+export function formatDateRange(startIsoDate: string, endIsoDate: string): string {
+  return `${formatDate(startIsoDate)} – ${formatDate(endIsoDate)}`
+}
+
+/** Date (npr. iz kalendara) → "yyyy-MM-dd" za API. */
+export function toIsoDate(date: Date): string {
+  return format(date, 'yyyy-MM-dd')
+}
+
+/** "yyyy-MM-dd" → Date (lokalna ponoć tog dana), npr. za kalendar. */
+export function fromIsoDate(isoDate: string): Date {
+  return parseISO(isoDate)
+}
+
+/** "2026-10-05" + 111 → "2027-01-24" */
+export function addDaysToIsoDate(isoDate: string, days: number): string {
+  return toIsoDate(addDays(parseISO(isoDate), days))
+}

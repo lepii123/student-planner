@@ -50,6 +50,8 @@ builder.Services.AddAuthRateLimiting();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HealthService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<UserClock>();
+builder.Services.AddScoped<SemesterService>();
 
 // Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
 builder.Services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);

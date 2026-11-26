@@ -17,7 +17,8 @@ import { SidebarLink, type SidebarItem } from './SidebarLink'
 const mainItems: SidebarItem[] = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/app/calendar', label: 'Kalendar', icon: CalendarDays },
-  { to: '/app/semesters', label: 'Kolegiji', icon: BookOpen },
+  // Semestri su okvir za kolegije; kolegiji se prikazuju unutar semestra (3.2).
+  { to: '/app/semesters', label: 'Semestri i kolegiji', icon: BookOpen },
   { to: '/app/tasks', label: 'Zadaci', icon: ListTodo },
   { to: '/app/grades', label: 'Ocjene', icon: GraduationCap },
   { to: '/app/announcements', label: 'Obavijesti', icon: Megaphone },
