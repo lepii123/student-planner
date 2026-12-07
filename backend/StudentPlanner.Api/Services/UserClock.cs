@@ -11,15 +11,18 @@ public sealed class UserClock(AppDbContext db, TimeProvider timeProvider, ILogge
 {
     private const string DefaultTimeZoneId = "Europe/Zagreb";
 
-    public async Task<DateOnly> TodayAsync(string userId)
+    public async Task<DateOnly> TodayAsync(string userId) =>
+        DateOnly.FromDateTime(await NowAsync(userId));
+
+    /// <summary>Lokalni datum i vrijeme korisnika (Kind = Unspecified), npr. za "kasni" (7.2).</summary>
+    public async Task<DateTime> NowAsync(string userId)
     {
         var timeZoneId = await db.Users
             .Where(user => user.Id == userId)
             .Select(user => user.TimeZoneId)
             .SingleOrDefaultAsync() ?? DefaultTimeZoneId;
 
-        var now = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), FindZone(timeZoneId));
-        return DateOnly.FromDateTime(now.DateTime);
+        return TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), FindZone(timeZoneId)).DateTime;
     }
 
     // Neispravna zona (npr. kad se uvede promjena u Postavkama) ne smije srušiti zahtjev (500):

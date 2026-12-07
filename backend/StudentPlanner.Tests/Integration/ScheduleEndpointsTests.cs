@@ -86,6 +86,40 @@ public sealed class ScheduleEndpointsTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task Times_AreStoredToTheMinute()
+    {
+        // MySQL TIME zaokružuje dijelove sekunde (23:59:59.9 → 24:00:00, nečitljivo); spremamo na minutu.
+        var client = await TestUsers.LoggedInClientAsync(factory);
+        var courseId = await ScheduleApi.NewCourseAsync(client);
+
+        var response = await client.PostAsJsonAsync(ScheduleApi.Url(courseId), new
+        {
+            dayOfWeek = "friday",
+            startTime = "22:15:42",
+            endTime = "23:59:59.9",
+            kind = "lecture",
+            recurrence = "weekly",
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var slot = (await ScheduleApi.ListAsync(client, courseId)).Single();
+        Assert.Equal((new TimeOnly(22, 15), new TimeOnly(23, 59)), (slot.StartTime, slot.EndTime));
+    }
+
+    [Fact]
+    public async Task Create_SameMinuteAfterTruncation_Returns400WithEndTimeError()
+    {
+        // 10:00:20–10:00:40 bi nakon skraćivanja na minutu postalo 10:00–10:00.
+        var client = await TestUsers.LoggedInClientAsync(factory);
+        var courseId = await ScheduleApi.NewCourseAsync(client);
+
+        var response = await client.PostAsJsonAsync(ScheduleApi.Url(courseId),
+            ScheduleApi.Request(start: "10:00:20", end: "10:00:40"));
+
+        Assert.Equal(["EndTime"], (await ProblemAssert.ValidationErrorsAsync(response)).Keys);
+    }
+
+    [Fact]
     public async Task List_SortedMondayFirst_ThenByStartTime()
     {
         var client = await TestUsers.LoggedInClientAsync(factory);

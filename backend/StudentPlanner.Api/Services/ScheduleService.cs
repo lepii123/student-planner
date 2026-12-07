@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using StudentPlanner.Api.Data;
 using StudentPlanner.Api.Dtos.Schedule;
+using StudentPlanner.Api.Extensions;
 using StudentPlanner.Api.Models;
 
 namespace StudentPlanner.Api.Services;
@@ -104,9 +105,12 @@ public sealed class ScheduleService(AppDbContext db)
             && s.CourseId == courseId
             && db.Courses.Any(c => c.Id == courseId && c.UserId == userId));
 
-    /// <summary>Pravilo iz 8.1: kraj nakon početka (termin ne prelazi ponoć).</summary>
+    /// <summary>
+    /// Pravilo iz 8.1: kraj nakon početka (termin ne prelazi ponoć). Uspoređuju se vremena kakva će
+    /// se spremiti (na minutu), da npr. 10:00:20–10:00:40 ne prođe pa postane 10:00–10:00.
+    /// </summary>
     private static ServiceResult<ScheduleSlotResponse>? Validate(SaveScheduleSlotRequest request) =>
-        request.EndTime > request.StartTime
+        request.EndTime!.Value.TruncateToMinutes() > request.StartTime!.Value.TruncateToMinutes()
             ? null
             : ServiceResult<ScheduleSlotResponse>.Invalid(
                 nameof(SaveScheduleSlotRequest.EndTime), "End time must be after start time.");
@@ -115,8 +119,8 @@ public sealed class ScheduleService(AppDbContext db)
     {
         // Vrijednosti nisu null: [Required] je već odbio zahtjev bez njih (400 prije servisa).
         slot.DayOfWeek = request.DayOfWeek!.Value;
-        slot.StartTime = request.StartTime!.Value;
-        slot.EndTime = request.EndTime!.Value;
+        slot.StartTime = request.StartTime!.Value.TruncateToMinutes();
+        slot.EndTime = request.EndTime!.Value.TruncateToMinutes();
         slot.Kind = request.Kind!.Value;
         slot.Recurrence = request.Recurrence!.Value;
         slot.Location = string.IsNullOrWhiteSpace(request.Location) ? null : request.Location.Trim();

@@ -26,4 +26,8 @@ public sealed class ServiceResult<T> : ServiceResult
     /// <summary>400 s jednom porukom uz polje (field = naziv svojstva u zahtjevu, npr. "EndDate").</summary>
     public static ServiceResult<T> Invalid(string field, string message) =>
         new(ServiceStatus.ValidationFailed, errors: new Dictionary<string, string[]> { [field] = [message] });
+
+    /// <summary>400 s porukama uz više polja odjednom (korisnik odmah vidi sve greške).</summary>
+    public static ServiceResult<T> Invalid(IReadOnlyDictionary<string, string[]> errors) =>
+        new(ServiceStatus.ValidationFailed, errors: errors);
 }

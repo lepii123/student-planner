@@ -345,7 +345,10 @@ Ovo su pravila po kojima se računa sve što dashboard prikazuje. Sve se računa
 ### 7.1 Rok zadatka
 
 - Rok je **lokalni datum** (`DueDate`) + **opcionalno lokalno vrijeme** (`DueTime`).
-- Bez vremena, rok vrijedi **do kraja tog dana** (23:59:59).
+- Bez vremena, rok vrijedi **cijeli taj dan**; zadatak **kasni tek od ponoći** (idući dan).
+  S vremenom kasni čim to vrijeme prođe. Na sam dan roka zadatak je već **hitan** (7.2), što je
+  upozorenje da je zadnji dan.
+- Vrijeme roka (i termina rasporeda) sprema se **na minutu** (D37).
 - Razlog: „rok je u petak“ je kalendarski pojam, ne trenutak u UTC-u (odluka D12).
 
 ### 7.2 „Kasni“ i „hitno“
@@ -358,6 +361,8 @@ Ovo su pravila po kojima se računa sve što dashboard prikazuje. Sve se računa
   - prioritet je `Urgent`.
 - **Redoslijed hitnih:** prvo oni koji kasne, zatim po roku (raniji prvi), zatim po prioritetu.
 - Dashboard prikazuje najviše 6 kartica + „Prikaži sve (N)“, što vodi na filtrirani popis zadataka.
+- Poznato ograničenje: dva *istovremena* dodavanja podzadatka mogla bi prijeći granicu od 50
+  podzadataka (D37) — kao i kod preklapanja semestara (7.6), prihvatljivo za osobni planer.
 
 ### 7.3 Produktivnost
 
@@ -486,7 +491,7 @@ Pravilo: `EndTime > StartTime`.
 |---|---|
 | `TaskType` | Assignment, Exam, Colloquium, Seminar, Project, Other |
 | `TaskPriority` | Low, Medium, High, Urgent |
-| `TaskStatus` | Todo, InProgress, Completed, Cancelled |
+| `TaskStatus` (u kodu `TaskItemStatus`, D37) | Todo, InProgress, Completed, Cancelled |
 | `EventCategory` | University, Study, Work, SportHealth, Social, Family, Personal, Rest, Other |
 | `Weekday` | Monday = 1 … Sunday = 7 (tjedan od ponedjeljka, D36) |
 | `ScheduleKind` | Lecture, Exercise, Seminar, Lab |
@@ -572,7 +577,7 @@ vraća middleware kad nedostaje `X-Requested-With` (10.1, D25).
 | PATCH | `/tasks/{id}/status` | Promjena statusa (postavlja/briše `CompletedAtUtc`) |
 | DELETE | `/tasks/{id}` | Brisanje |
 | POST | `/tasks/{id}/subtasks` | Novi podzadatak |
-| PUT/DELETE | `/tasks/{id}/subtasks/{subtaskId}` | Izmjena ili brisanje podzadatka |
+| GET/PUT/DELETE | `/tasks/{id}/subtasks/{subtaskId}` | Jedan podzadatak (za `Location`), izmjena ili brisanje |
 
 **Događaji**: `POST /events`, `GET/PUT/DELETE /events/{id}`
 
@@ -961,6 +966,11 @@ zapis → `404`) na bazi `studentplanner_test`.
 4. **3.4 Zadaci — backend:** `TaskItem` + `Subtask` + migracija, CRUD, `PATCH /tasks/{id}/status`
    (`CompletedAtUtc`), filtri, pretraga, straničenje; pravila 7.1 i 7.2 („kasni“, „hitno“) uz
    unit testove.
+   *Rezultat:* `TaskRules` (čiste funkcije 7.1/7.2 i `CompletedAtUtc`, unit testovi), `TaskQuery`
+   (filtri, pretraga, poredak u bazi), `TaskService`/`TasksController`, `SubtaskService`/
+   `SubtasksController`; `UserClock.NowAsync` (lokalno „sada“); popis vraća `isOverdue`/`isUrgent`,
+   kolegij (naziv, boja) i broj podzadataka; tuđi zadatak `404`, tuđi kolegij u tijelu `400` uz
+   `CourseId`; brisanje kolegija/semestra zadacima postavlja `CourseId = null`. Odluka D37.
 5. **3.5 JSON Schema + Bruno:** validacija `POST /tasks` shemom (9.3), `GET /schemas/create-task`,
    Bruno kolekcija u `api-tests/` s valjanim i nevaljanim primjerom.
 6. **3.6 Zadaci — frontend:** popis s filtrima i pretragom, kartica zadatka (tagovi, „Kasni“),
@@ -1124,6 +1134,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D34 | **Brisanje semestra briše i njegove kolegije** (s rasporedom); zadaci i događaji tih kolegija ostaju bez kolegija (`CourseId = null`). *(Promjena: prvotno 8.3 — zabranjeno dok semestar ima kolegija, `409`.)* | Odluka korisnika: ako semestar briše, njegovi kolegiji mu više nisu bitni. Uz D31 (uređivanje i prošlih) više ne treba zaštita od zaglavljenog semestra; zadaci ostaju jer mogu biti važni i bez kolegija. Ostvaruje se u 3.2, uz jasnu potvrdu na frontendu |
 | D35 | Kolegij: **ECTS cijeli broj 1–30**; **boja** bilo koja `#RRGGBB` (frontend nudi paletu od 10 imenovanih boja); kratica do 10 znakova; tuđi ili nepostojeći semestar u tijelu zahtjeva → `400` uz `SemesterId` (ne `404`, jer URL nije semestar); kolegij se smije **premjestiti** u drugi vlastiti semestar; stupac `FinalGrade` postoji od 3.2, a mijenja se tek kroz `PUT /courses/{id}/grade` (Faza 4) | Hrvatski ECTS su cijeli brojevi; paleta je stvar sučelja, a API ostaje općenit. `400` jasno kaže koje polje ne valja, a tuđi i nepostojeći semestar izgledaju isto (ne otkriva se što postoji). Stupac ocjene odmah, da Faza 4 ne treba novu migraciju za postojeću tablicu |
 | D36 | Raspored: termini se **smiju preklapati** (i unutar kolegija i s drugim kolegijima); dopušteno je **svih 7 dana**; vrijeme se na frontendu bira iz izbornika u **koracima od 15 min** (24-satni oblik), a API prima bilo koje vrijeme; novi termin traje **1,5 h** (dva školska sata) i **nastavlja se na zadnje dodani** (isti dan, od njegova kraja), a bez termina je ponedjeljak 08:00–09:30; promjena početka pomiče i kraj (trajanje ostaje); dan je vlastiti enum `Weekday` (pon = 1 … ned = 7, ne `System.DayOfWeek`); enumi rasporeda u bazi su **tekst**; dodan `GET /courses/{id}/schedule/{slotId}` (za `Location` nakon `POST`); frontend raspored je u zasebnoj mapi `features/schedule/` (vlastiti API, pogl. 5); termin ne prelazi ponoć (`EndTime > StartTime`) | Odluka korisnika: alternativne grupe vježbi i subotnja nastava su stvarni slučajevi, a zabrana preklapanja traži pravilo koje nije u pogl. 7. Izbornik izbjegava AM/PM iz preglednika (kao D30 za datume); prijedlog odgovara uobičajenom rasporedu (predavanje pa vježbe zaredom), a lako se promijeni. Prijelaz ponoći treba tek za vlastite događaje (učenje), koji imaju puni datum i vrijeme (`StartAtUtc`/`EndAtUtc`), pa ne ovisi o ovome. Tjedan od ponedjeljka daje ispravan poredak bez pretvorbe; tekst u bazi je čitljiv i ne ovisi o redoslijedu u enumu |
+| D37 | Zadaci: enum statusa u kodu je **`TaskItemStatus`** (u JSON-u i dalje `todo`/`inProgress`/…); novi zadatak je uvijek `todo`, status se mijenja samo kroz `PATCH`, a `PUT` ne dira status ni podzadatke; **vrijeme roka samo uz datum** (`400` uz `DueTime`); opis do 2000 znakova, naslov podzadatka do 200; rok u prošlosti je dopušten; filtri `status`/`priority`/`type` primaju **više vrijednosti**; pretraga po naslovu i opisu (bez razlike velikih/malih slova); poredak: rok (bez roka na kraju; bez vremena = kraj dana), zatim prioritet, pa vrijeme stvaranja; `urgent=true` filtrira, `false` ne ograničava; podzadaci u redoslijedu dodavanja, najviše 50 (`POST` 51. → `409`), promjena podzadatka osvježava `UpdatedAtUtc` zadatka; završetak svih podzadataka ne završava zadatak; dodan `GET` jednog podzadatka (za `Location`); `page` najviše **1000**; `dueFrom` poslije `dueTo` → `400` uz `DueTo`; **enumi u adresi samo po imenu** (bez razlike velikih/malih slova; broj ili `a,b` → `400`, prazna vrijednost = nije zadano; `StrictEnumModelBinder` zamjenjuje ugrađeni na njegovom mjestu); vrijeme roka i termina rasporeda sprema se **na minutu** (sekunde se odbacuju); `PATCH` na isti status ipak osvježi `UpdatedAtUtc` | `TaskStatus` bi se sudario sa `System.Threading.Tasks.TaskStatus` (isti razlog kao `TaskItem`). Odluke korisnika iz plana 3.4: vrijeme bez dana nema smisla; naknadni unos zakašnjelog zadatka je stvaran slučaj; „otvoreni“ = `todo` + `inProgress` treba više vrijednosti. Poredak po roku sam stavlja zadatke koji kasne na vrh (7.2). Ograničenje od 50 je isto kao u JSON Schemi (9.3), a prekoračenje je sukob sa stanjem zadatka, pa `409`. Granica stranice čuva izračun pomaka od prekoračenja int-a (1000 × 20 = 20 000 zadataka je i previše). Ugrađeni pretvarač enuma pušta brojeve unutar enuma (`priority=1` → `medium`) i zastavice (`todo,completed` → `completed`). MySQL `TIME` dijelove sekunde zaokružuje (23:59:59.9 → 24:00:00, što `TimeOnly` ne može pročitati → 500), a rokovi su ionako `HH:mm` (9.3) |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

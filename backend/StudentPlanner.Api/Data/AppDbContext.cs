@@ -42,4 +42,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Course> Courses => Set<Course>();
 
     public DbSet<CourseScheduleSlot> CourseScheduleSlots => Set<CourseScheduleSlot>();
+
+    public DbSet<TaskItem> TaskItems => Set<TaskItem>();
+
+    public DbSet<Subtask> Subtasks => Set<Subtask>();
 }

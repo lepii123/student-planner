@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Binders;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -21,6 +22,12 @@ builder.Services.AddControllers(options =>
     options.OutputFormatters.RemoveType<StringOutputFormatter>();
     options.OutputFormatters.OfType<SystemTextJsonOutputFormatter>().Single()
         .SupportedMediaTypes.Remove("text/json");
+
+    // Enumi u adresi samo po imenu (?status=inProgress); broj ili "a,b" → 400 (D37).
+    // Zamjenjujemo ugrađeni provider na istom mjestu, da redoslijed ostalih ostane isti.
+    var enumProvider = options.ModelBinderProviders.OfType<EnumTypeModelBinderProvider>().Single();
+    options.ModelBinderProviders[options.ModelBinderProviders.IndexOf(enumProvider)] =
+        new StrictEnumModelBinderProvider();
 
     // Svaki endpoint može vratiti 500 (GlobalExceptionHandler) — dokumentirano globalno.
     options.Filters.Add(new ProducesResponseTypeAttribute(
@@ -54,6 +61,8 @@ builder.Services.AddScoped<UserClock>();
 builder.Services.AddScoped<SemesterService>();
 builder.Services.AddScoped<CourseService>();
 builder.Services.AddScoped<ScheduleService>();
+builder.Services.AddScoped<TaskService>();
+builder.Services.AddScoped<SubtaskService>();
 
 // Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
 builder.Services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);
