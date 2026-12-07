@@ -12,5 +12,6 @@ public sealed record SemesterResponse(
     DateOnly StartDate,
     DateOnly EndDate,
     SemesterStatus Status,
+    int CourseCount, // broj kolegija u semestru (potvrda brisanja: "i 5 kolegija", D34)
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc);

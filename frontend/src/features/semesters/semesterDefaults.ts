@@ -45,6 +45,14 @@ export function academicYearOptions(today: Date, selectedYear?: number): number[
   return years
 }
 
+/**
+ * Je li datum ("yyyy-MM-dd") u akademskoj godini koja počinje startYear: od 1. 9. te godine do
+ * 31. 8. sljedeće (isto kao currentAcademicYear: od rujna kreće nova).
+ */
+export function isInAcademicYear(isoDate: string, startYear: number): boolean {
+  return isoDate >= `${startYear}-09-01` && isoDate <= `${startYear + 1}-08-31`
+}
+
 /** "Zimski semestar 2026./2027." */
 export function buildSemesterName(kind: 'winter' | 'summer', startYear: number): string {
   return `${KIND_LABELS[kind]} semestar ${academicYearLabel(startYear)}`

@@ -38,4 +38,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     }
 
     public DbSet<Semester> Semesters => Set<Semester>();
+
+    public DbSet<Course> Courses => Set<Course>();
 }

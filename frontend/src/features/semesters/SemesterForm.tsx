@@ -48,7 +48,7 @@ export function SemesterForm({ semester, onDone }: SemesterFormProps) {
   const [formError, setFormError] = useState<string>()
   const isSaving = create.isPending || update.isPending
 
-  const { control, register, handleSubmit, setError, setValue, getValues, formState } =
+  const { control, register, handleSubmit, setError, setValue, getValues, trigger, formState } =
     useForm<SemesterFormValues>({
       resolver: zodResolver(semesterSchema),
       defaultValues: initialValues(semester),
@@ -70,10 +70,14 @@ export function SemesterForm({ semester, onDone }: SemesterFormProps) {
     newKind: SemesterFormValues['kind'],
     year: string = getValues('academicYear'),
   ) => {
-    // Samo kod NOVOG semestra: kod uređivanja (npr. ispravka prošlog, D31) promjena vrste ili
-    // godine ne smije bez upozorenja prepisati datume koje je korisnik već upisao.
-    if (!semester && newKind !== 'other' && year !== '') {
+    // I kod novog i kod uređivanja: promjena vrste ili godine je izričita radnja, pa se datumi
+    // usklađuju s njom (inače bi naziv rekao "2027./2028.", a datumi ostali u 2026., D29).
+    // Datumi se nakon toga mogu ručno pomaknuti, ali početak mora ostati u toj akademskoj godini.
+    if (newKind !== 'other' && year !== '') {
       setStart(suggestedStartDate(newKind, Number(year)))
+    } else if (newKind === 'other' && isSubmitted) {
+      // "Drugo" nema akademsku godinu: makni zaostalu grešku "početak izvan godine".
+      void trigger('startDate')
     }
   }
 
@@ -127,6 +131,7 @@ export function SemesterForm({ semester, onDone }: SemesterFormProps) {
         errors={errors}
         onChoice={suggestDates}
         initialYear={editedYear}
+        isEditing={!!semester}
       />
 
       {kind === 'other' && (

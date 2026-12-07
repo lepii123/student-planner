@@ -20,8 +20,14 @@ public sealed class SemesterService(AppDbContext db, UserClock userClock, TimePr
             .OrderByDescending(s => s.StartDate)
             .ToListAsync();
         var today = await userClock.TodayAsync(userId);
+        // Broj kolegija po semestru jednim upitom (za potvrdu brisanja, D34).
+        var courseCounts = await db.Courses
+            .Where(c => c.UserId == userId)
+            .GroupBy(c => c.SemesterId)
+            .Select(group => new { SemesterId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(x => x.SemesterId, x => x.Count);
 
-        return semesters.Select(s => ToResponse(s, today)).ToList();
+        return semesters.Select(s => ToResponse(s, today, courseCounts.GetValueOrDefault(s.Id))).ToList();
     }
 
     public async Task<ServiceResult<SemesterResponse>> GetAsync(string userId, int id)
@@ -29,7 +35,7 @@ public sealed class SemesterService(AppDbContext db, UserClock userClock, TimePr
         var semester = await FindAsync(userId, id);
         return semester is null
             ? ServiceResult<SemesterResponse>.NotFound()
-            : ServiceResult<SemesterResponse>.Ok(ToResponse(semester, await userClock.TodayAsync(userId)));
+            : ServiceResult<SemesterResponse>.Ok(await ResponseAsync(semester, await userClock.TodayAsync(userId)));
     }
 
     /// <summary>Trenutni semestar (tekući, inače najbliži nadolazeći, inače zadnji završeni) ili 404.</summary>
@@ -41,7 +47,7 @@ public sealed class SemesterService(AppDbContext db, UserClock userClock, TimePr
 
         return current is null
             ? ServiceResult<SemesterResponse>.NotFound()
-            : ServiceResult<SemesterResponse>.Ok(ToResponse(current, today));
+            : ServiceResult<SemesterResponse>.Ok(await ResponseAsync(current, today));
     }
 
     public async Task<ServiceResult<SemesterResponse>> CreateAsync(string userId, SaveSemesterRequest request)
@@ -64,7 +70,7 @@ public sealed class SemesterService(AppDbContext db, UserClock userClock, TimePr
 
         db.Semesters.Add(semester);
         await db.SaveChangesAsync();
-        return ServiceResult<SemesterResponse>.Ok(ToResponse(semester, await userClock.TodayAsync(userId)));
+        return ServiceResult<SemesterResponse>.Ok(ToResponse(semester, await userClock.TodayAsync(userId), courseCount: 0));
     }
 
     public async Task<ServiceResult<SemesterResponse>> UpdateAsync(
@@ -86,10 +92,10 @@ public sealed class SemesterService(AppDbContext db, UserClock userClock, TimePr
         semester.UpdatedAtUtc = UtcNow();
 
         await db.SaveChangesAsync();
-        return ServiceResult<SemesterResponse>.Ok(ToResponse(semester, await userClock.TodayAsync(userId)));
+        return ServiceResult<SemesterResponse>.Ok(await ResponseAsync(semester, await userClock.TodayAsync(userId)));
     }
 
-    /// <summary>Briše semestar. (Od 3.2 brišu se i njegovi kolegiji, D34.)</summary>
+    /// <summary>Briše semestar i njegove kolegije (D34; kaskadno brisanje u bazi, CourseConfiguration).</summary>
     public async Task<ServiceResult> DeleteAsync(string userId, int id)
     {
         var semester = await FindAsync(userId, id);
@@ -147,12 +153,16 @@ public sealed class SemesterService(AppDbContext db, UserClock userClock, TimePr
 
     private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;
 
-    private static SemesterResponse ToResponse(Semester semester, DateOnly today) => new(
+    private async Task<SemesterResponse> ResponseAsync(Semester semester, DateOnly today) =>
+        ToResponse(semester, today, await db.Courses.CountAsync(c => c.SemesterId == semester.Id));
+
+    private static SemesterResponse ToResponse(Semester semester, DateOnly today, int courseCount) => new(
         semester.Id,
         semester.Name,
         semester.StartDate,
         semester.EndDate,
         SemesterRules.GetStatus(semester.StartDate, semester.EndDate, today),
+        courseCount,
         semester.CreatedAtUtc,
         semester.UpdatedAtUtc);
 }

@@ -34,6 +34,45 @@ describe('semesterSchema', () => {
     ).toBe(true)
   })
 
+  it('naziv i datumi moraju govoriti isto: početak u odabranoj akademskoj godini', () => {
+    // Ručni test: "Ljetni semestar 2027./2028." s datumima iz 2026. ostajao je "Završen".
+    expect(
+      firstError(
+        {
+          ...valid,
+          kind: 'summer',
+          academicYear: '2027',
+          startDate: '2026-03-02',
+          endDate: '2026-06-21',
+        },
+        'startDate',
+      ),
+    ).toBe('Početak mora biti u akademskoj godini 2027./2028.')
+  })
+
+  it('ljetni semestar godine 2026./2027. počinje u ožujku 2027. — ispravno', () => {
+    expect(
+      semesterSchema.safeParse({
+        ...valid,
+        kind: 'summer',
+        academicYear: '2026',
+        startDate: '2027-03-01',
+        endDate: '2027-06-20',
+      }).success,
+    ).toBe(true)
+  })
+
+  it('"Drugo" ne provjerava akademsku godinu', () => {
+    expect(
+      semesterSchema.safeParse({
+        ...valid,
+        kind: 'other',
+        customName: 'Ljetna škola',
+        academicYear: '2020',
+      }).success,
+    ).toBe(true)
+  })
+
   it('kraj prije početka → poruka', () => {
     expect(firstError({ ...valid, endDate: '2026-10-01' }, 'endDate')).toBe(
       'Kraj semestra mora biti nakon početka.',

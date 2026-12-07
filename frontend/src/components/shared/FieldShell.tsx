@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Label } from '@/components/ui/label'
-import { describedById } from '@/lib/fieldIds'
+import { describedById, labelId } from '@/lib/fieldIds'
 
 type FieldShellProps = {
   /** id kontrole unutar polja (za <label htmlFor>). */
@@ -22,7 +22,9 @@ export function FieldShell({ id, label, error, hint, children }: FieldShellProps
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label id={labelId(id)} htmlFor={id}>
+        {label}
+      </Label>
       {children}
       {text && (
         <p

@@ -4,6 +4,7 @@ import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { Roles } from '@/features/auth/roles'
+import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { SemestersPage } from '@/features/semesters/SemestersPage'
@@ -36,6 +37,7 @@ export function AppRoutes() {
             <Route path="/app" element={<DashboardPage />} />
             <Route path="/app/calendar" element={<ComingSoonPage title="Kalendar" />} />
             <Route path="/app/semesters" element={<SemestersPage />} />
+            <Route path="/app/courses/:id" element={<CourseDetailPage />} />
             <Route path="/app/tasks" element={<ComingSoonPage title="Zadaci" />} />
             <Route path="/app/grades" element={<ComingSoonPage title="Ocjene" />} />
             <Route path="/app/announcements" element={<ComingSoonPage title="Obavijesti" />} />

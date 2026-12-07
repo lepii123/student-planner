@@ -311,7 +311,7 @@ Prijavljeni korisnik koji otvori `/` preusmjerava se na `/app`.
 | `/login`, `/register` | Prijava, registracija | javno |
 | `/app` | Dashboard | Student+ |
 | `/app/calendar` | Kalendar | Student+ |
-| `/app/semesters` | Semestri (tekući i nadolazeći, završeni) | Student+ |
+| `/app/semesters` | Semestri i kolegiji (tekući i nadolazeći, završeni; kolegiji unutar semestra) | Student+ |
 | `/app/courses/:id` | Kolegij: raspored, zadaci, ocjena | Student+ |
 | `/app/tasks`, `/app/tasks/:id` | Popis zadataka s filtrima, detalj s podzadacima | Student+ |
 | `/app/grades` | Ocjene, ECTS, prosjek | Student+ |
@@ -405,7 +405,10 @@ povijesti statusa (odluka D15).
   rokom i smiju pasti i nakon kraja semestra (D29).
 - Naziv se bira: **Zimski / Ljetni + akademska godina** („Zimski semestar 2026./2027.“) uz
   prijedlog početka (zimski: prvi ponedjeljak u listopadu, ljetni: prvi ponedjeljak u ožujku),
-  ili **Drugo** s vlastitim nazivom (npr. ljetna škola) (D29).
+  ili **Drugo** s vlastitim nazivom (npr. ljetna škola) (D29). Promjena vrste ili godine (i pri
+  uređivanju) ponovno predlaže datume, a za zimski/ljetni **početak mora biti u odabranoj
+  akademskoj godini** (1. 9. – 31. 8.), da naziv i datumi uvijek govore isto — status se računa
+  iz datuma (provjerava forma; za „Drugo“ ne vrijedi).
 - **Prošli semestri** mogu se i stvarati i uređivati: student koji aplikaciju počne koristiti
   kasnije (npr. na 3. godini) unosi ranije semestre, kolegije i ocjene da ima ukupni prosjek
   (7.7). Izbornik akademske godine nudi sljedeću, tekuću i 6 prošlih (D31).
@@ -415,7 +418,7 @@ povijesti statusa (odluka D15).
   „Napravi prvi semestar“.
 - Kalendar i dashboard prikazuju predavanja trenutnog semestra; termini se ionako generiraju
   samo između početka i kraja nastave (7.5), pa u pauzi između semestara nema predavanja.
-- Stranica Semestri prikazuje „Tekući i nadolazeći“ te „Završeni“. Završeni ostaju zbog
+- Stranica „Semestri i kolegiji“ prikazuje „Tekući i nadolazeći“ te „Završeni“. Završeni ostaju zbog
   kolegija i ocjena u ukupnom prosjeku.
 
 ### 7.7 Ocjene i prosjek
@@ -942,6 +945,10 @@ zapis → `404`) na bazi `studentplanner_test`.
 2. **3.2 Kolegiji:** entitet `Course` + migracija, CRUD, `GET /courses?semesterId=`; brisanje
    semestra briše i njegove kolegije (8.3, D34 — potvrda brisanja to navodi, npr. „i 5 kolegija“);
    frontend: kolegiji unutar semestra, osnovna stranica kolegija.
+   *Rezultat:* `CourseService`/`CoursesController` (tuđi kolegij `404`, tuđi ili nepostojeći
+   semestar u tijelu `400` uz `SemesterId`); `SemesterResponse.courseCount` za potvrdu brisanja;
+   kolegiji na stranici „Semestri i kolegiji“ unutar kartice semestra („Dodaj kolegij“) i
+   stranica `/app/courses/:id` (uređivanje, brisanje; raspored 3.3, zadaci 3.6). Odluka D35.
 3. **3.3 Raspored kolegija:** `CourseScheduleSlot` + migracija, CRUD pod `/courses/{id}/schedule`
    (`EndTime > StartTime`, parni/neparni tjedan); prikaz i uređivanje na stranici kolegija.
    Generiranje termina u kalendaru je Faza 4.
@@ -1105,10 +1112,11 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D28 | ~~Ručno aktiviranje i arhiviranje semestra (pravila aktivnog semestra)~~ — **zamijenjeno odlukom D32** | Iz ručnog testa: „Postavi kao aktivan“ i „Arhiviraj“ duplirali su ono što datumi već govore (tekući / završen) |
 | D29 | Semestar: trajanje **12–18 tjedana** (uobičajeno 16; kraj se predlaže automatski), provjera i na frontendu i na backendu (`SemesterRules`); naziv **Zimski/Ljetni + akademska godina** ili „Drugo“ s vlastitim nazivom | Iz ručnog testa: slobodan naziv propuštao je bilo što (npr. ime osobe), a semestar od 3 tjedna je očita greška. Nastava traje oko 16 tjedana, a fakulteti kreću tjedan ranije ili kasnije, pa je 12–18 sigurnosni raspon. Ispitni rokovi nisu dio semestra. U bazi ostaje obično polje `Name` (bez promjene sheme) |
 | D30 | Datumi se prikazuju kao **dd/MM/yyyy** („03/11/2026“); u formama vlastiti birač datuma (`components/shared/DatePicker`: shadcn Calendar + Popover, `react-day-picker`, hrvatski nazivi, tjedan od ponedjeljka) | Želja korisnika. Ugrađeno `<input type="date">` format uzima iz jezika preglednika (npr. MM/dd/yyyy), pa se ne može ujednačiti |
-| D31 | **Svi semestri se mogu uređivati, i prošli.** *(Promjena: prvotno su završeni bili zaključani.)* | Uz unos prošlih semestara (student koji aplikaciju počne koristiti na 3. godini) zaključavanje bi bilo zamka: pogrešan datum prošlog semestra ne bi se mogao ispraviti, a brisanje je zabranjeno čim semestar ima kolegije (8.3). Uređivanje ne mijenja kolegije ni ocjene. Izbornik godine zato nudi i 6 prošlih akademskih godina |
+| D31 | **Svi semestri se mogu uređivati, i prošli.** *(Promjena: prvotno su završeni bili zaključani.)* | Uz unos prošlih semestara (student koji aplikaciju počne koristiti na 3. godini) zaključavanje bi bilo zamka: pogrešan datum prošlog semestra ne bi se mogao ispraviti, a jedino rješenje bilo bi brisanje semestra zajedno s kolegijima (D34). Uređivanje ne mijenja kolegije ni ocjene. Izbornik godine zato nudi i 6 prošlih akademskih godina |
 | D32 | **Status semestra računa se iz datuma** (nadolazeći / tekući / završen, „danas“ u zoni korisnika — `UserClock`); nema `IsActive`/`IsArchived`, aktiviranja ni arhiviranja; semestri istog korisnika **ne smiju se preklapati** (`400`); „trenutni semestar“ (`GET /semesters/current`) = tekući, inače najbliži nadolazeći, inače zadnji završeni | Prijedlog korisnika nakon ručnog testa: ručne radnje su duplirale datume i dopuštale nelogična stanja (aktivan semestar koji je završio). Bez preklapanja je tekući jednoznačan. Manje stanja u bazi, manje pravila i manje koda; arhiviranje je maknuto i s popisa za rezanje (2.4) |
-| D34 | **Brisanje semestra briše i njegove kolegije** (s rasporedom); zadaci i događaji tih kolegija ostaju bez kolegija (`CourseId = null`). *(Promjena: prvotno 8.3 — zabranjeno dok semestar ima kolegija, `409`.)* | Odluka korisnika: ako semestar briše, njegovi kolegiji mu više nisu bitni. Uz D31 (uređivanje i prošlih) više ne treba zaštita od zaglavljenog semestra; zadaci ostaju jer mogu biti važni i bez kolegija. Ostvaruje se u 3.2, uz jasnu potvrdu na frontendu |
 | D33 | Enumi u JSON-u su **tekst** („current“), ne broj — atribut `[JsonConverter(JsonStringEnumConverter<T>)]` i `[JsonStringEnumMemberName]` na samom enumu | Čitljiv API i stabilan ugovor (redoslijed članova enuma ne mijenja odgovor); atribut na tipu vrijedi i u odgovorima, i u testovima, i u OpenAPI dokumentu |
+| D34 | **Brisanje semestra briše i njegove kolegije** (s rasporedom); zadaci i događaji tih kolegija ostaju bez kolegija (`CourseId = null`). *(Promjena: prvotno 8.3 — zabranjeno dok semestar ima kolegija, `409`.)* | Odluka korisnika: ako semestar briše, njegovi kolegiji mu više nisu bitni. Uz D31 (uređivanje i prošlih) više ne treba zaštita od zaglavljenog semestra; zadaci ostaju jer mogu biti važni i bez kolegija. Ostvaruje se u 3.2, uz jasnu potvrdu na frontendu |
+| D35 | Kolegij: **ECTS cijeli broj 1–30**; **boja** bilo koja `#RRGGBB` (frontend nudi paletu od 10 imenovanih boja); kratica do 10 znakova; tuđi ili nepostojeći semestar u tijelu zahtjeva → `400` uz `SemesterId` (ne `404`, jer URL nije semestar); kolegij se smije **premjestiti** u drugi vlastiti semestar; stupac `FinalGrade` postoji od 3.2, a mijenja se tek kroz `PUT /courses/{id}/grade` (Faza 4) | Hrvatski ECTS su cijeli brojevi; paleta je stvar sučelja, a API ostaje općenit. `400` jasno kaže koje polje ne valja, a tuđi i nepostojeći semestar izgledaju isto (ne otkriva se što postoji). Stupac ocjene odmah, da Faza 4 ne treba novu migraciju za postojeću tablicu |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

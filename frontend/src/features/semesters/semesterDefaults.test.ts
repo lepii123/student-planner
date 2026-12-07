@@ -5,6 +5,7 @@ import {
   buildSemesterName,
   currentAcademicYear,
   defaultEndDate,
+  isInAcademicYear,
   parseSemesterName,
   suggestedStartDate,
 } from './semesterDefaults'
@@ -49,6 +50,19 @@ describe('naziv semestra', () => {
       expect(parseSemesterName(name)).toEqual({ kind: 'other', customName: name })
     },
   )
+})
+
+describe('isInAcademicYear', () => {
+  it.each([
+    ['2026-09-01', true], // prvi dan akademske godine 2026./2027.
+    ['2026-10-05', true], // zimski
+    ['2027-03-01', true], // ljetni
+    ['2027-08-31', true], // zadnji dan
+    ['2026-08-31', false], // dan prije
+    ['2027-09-01', false], // već sljedeća akademska godina
+  ])('%s u 2026./2027. → %s', (date, expected) => {
+    expect(isInAcademicYear(date, 2026)).toBe(expected)
+  })
 })
 
 describe('prijedlog datuma', () => {

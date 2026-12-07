@@ -27,6 +27,8 @@ type SemesterKindFieldsProps = {
   onChoice: (kind: SemesterKind, academicYear?: string) => void
   /** Godina semestra koji se uređuje (ulazi u izbornik i kad je starija od ponuđenih). */
   initialYear?: number
+  /** Uređivanje: napomena da promjena vrste/godine ponovno predlaže datume. */
+  isEditing?: boolean
 }
 
 const KINDS: SemesterKind[] = ['winter', 'summer', 'other']
@@ -37,6 +39,7 @@ export function SemesterKindFields({
   errors,
   onChoice,
   initialYear,
+  isEditing = false,
 }: SemesterKindFieldsProps) {
   // Popis godina računa se jednom: sljedeća, tekuća, 6 prošlih (+ godina uređivanog semestra).
   const [years] = useState(() => academicYearOptions(new Date(), initialYear))
@@ -47,7 +50,11 @@ export function SemesterKindFields({
       name="kind"
       render={({ field: kindField }) => (
         <div className="grid grid-cols-2 gap-4">
-          <FieldShell id="semester-kind" label="Vrsta">
+          <FieldShell
+            id="semester-kind"
+            label="Vrsta"
+            hint={isEditing ? 'Promjena vrste ili godine ponovno predlaže datume.' : undefined}
+          >
             <Select
               value={kindField.value}
               onValueChange={(value) => {
@@ -55,7 +62,11 @@ export function SemesterKindFields({
                 onChoice(value as SemesterKind)
               }}
             >
-              <SelectTrigger id="semester-kind" className="h-10 w-full">
+              <SelectTrigger
+                id="semester-kind"
+                className="h-10 w-full"
+                aria-describedby={isEditing ? describedById('semester-kind') : undefined}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

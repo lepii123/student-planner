@@ -10,6 +10,8 @@ export type Semester = {
   startDate: string
   endDate: string
   status: SemesterStatus
+  /** Broj kolegija (potvrda brisanja: "i 5 kolegija", D34). */
+  courseCount: number
   createdAtUtc: string
   updatedAtUtc: string
 }

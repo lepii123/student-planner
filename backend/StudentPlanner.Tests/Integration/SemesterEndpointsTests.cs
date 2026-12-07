@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc;
 using StudentPlanner.Api.Dtos.Semesters;
 
 namespace StudentPlanner.Tests.Integration;
@@ -71,6 +70,7 @@ public sealed class SemesterEndpointsTests(TestWebApplicationFactory factory)
     {
         var client = await TestUsers.LoggedInClientAsync(factory);
         var created = await SemesterApi.CreateAsync(client);
+        var before = await SemesterApi.GetAsync(client, created.Id); // vrijednosti kako ih vraća baza
 
         var response = await client.PutAsJsonAsync($"{SemesterApi.Url}/{created.Id}",
             SemesterApi.Request("Zimski (izmijenjen)", "2030-09-30", "2031-01-19"));
@@ -79,7 +79,7 @@ public sealed class SemesterEndpointsTests(TestWebApplicationFactory factory)
         var updated = await SemesterApi.GetAsync(client, created.Id);
         Assert.Equal("Zimski (izmijenjen)", updated.Name);
         Assert.Equal(new DateOnly(2030, 9, 30), updated.StartDate);
-        Assert.True(updated.UpdatedAtUtc >= created.UpdatedAtUtc);
+        Assert.Equal(before.CreatedAtUtc, updated.CreatedAtUtc); // izmjena ne mijenja vrijeme stvaranja
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class SemesterEndpointsTests(TestWebApplicationFactory factory)
 
         var response = await client.PostAsJsonAsync(SemesterApi.Url, SemesterApi.Request("Zimski", start, end));
 
-        Assert.Equal(["EndDate"], (await ValidationErrorsAsync(response)).Keys);
+        Assert.Equal(["EndDate"], (await ProblemAssert.ValidationErrorsAsync(response)).Keys);
     }
 
     [Theory]
@@ -117,7 +117,7 @@ public sealed class SemesterEndpointsTests(TestWebApplicationFactory factory)
 
         var response = await client.PostAsJsonAsync(SemesterApi.Url, SemesterApi.Request("Zimski", start, end));
 
-        Assert.Equal(["EndDate"], (await ValidationErrorsAsync(response)).Keys);
+        Assert.Equal(["EndDate"], (await ProblemAssert.ValidationErrorsAsync(response)).Keys);
     }
 
     [Theory]
@@ -140,7 +140,7 @@ public sealed class SemesterEndpointsTests(TestWebApplicationFactory factory)
 
         var response = await client.PostAsJsonAsync(SemesterApi.Url, new { name = "" });
 
-        var errors = await ValidationErrorsAsync(response);
+        var errors = await ProblemAssert.ValidationErrorsAsync(response);
         Assert.Equal(["EndDate", "Name", "StartDate"], errors.Keys.Order());
     }
 
@@ -153,7 +153,7 @@ public sealed class SemesterEndpointsTests(TestWebApplicationFactory factory)
         var response = await client.PutAsJsonAsync($"{SemesterApi.Url}/{created.Id}",
             SemesterApi.Request("Zimski", "2027-02-28", "2026-10-01"));
 
-        Assert.Equal(["EndDate"], (await ValidationErrorsAsync(response)).Keys);
+        Assert.Equal(["EndDate"], (await ProblemAssert.ValidationErrorsAsync(response)).Keys);
     }
 
     [Fact]
@@ -173,12 +173,5 @@ public sealed class SemesterEndpointsTests(TestWebApplicationFactory factory)
         var response = await factory.CreateApiClient().GetAsync(SemesterApi.Url);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    private static async Task<IDictionary<string, string[]>> ValidationErrorsAsync(HttpResponseMessage response)
-    {
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
-        return problem!.Errors;
     }
 }

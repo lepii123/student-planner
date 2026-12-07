@@ -56,7 +56,7 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
         var response = await client.PostAsJsonAsync("/api/v1/auth/register",
             new RegisterRequest(NewEmail(), password, "Ana"));
 
-        var errors = await ReadValidationErrorsAsync(response);
+        var errors = await ProblemAssert.ValidationErrorsAsync(response);
         // Točan ključ: frontend (D19) prema njemu bira polje uz koje prikazuje poruku.
         Assert.Equal(["Password"], errors.Keys);
         Assert.Contains(errors["Password"], message => message.Contains(expectedText, StringComparison.OrdinalIgnoreCase));
@@ -74,7 +74,7 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
         var response = await client.PostAsJsonAsync("/api/v1/auth/register",
             new RegisterRequest(email, ValidPassword, "Ana"));
 
-        var errors = await ReadValidationErrorsAsync(response);
+        var errors = await ProblemAssert.ValidationErrorsAsync(response);
         Assert.Equal(["Email"], errors.Keys);
     }
 
@@ -86,7 +86,7 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
         var response = await client.PostAsJsonAsync("/api/v1/auth/register",
             new { email = NewEmail(), password = ValidPassword });
 
-        var errors = await ReadValidationErrorsAsync(response);
+        var errors = await ProblemAssert.ValidationErrorsAsync(response);
         Assert.Equal(["DisplayName"], errors.Keys);
     }
 
@@ -239,15 +239,6 @@ public sealed class AuthEndpointsTests(TestWebApplicationFactory factory)
 
     private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password) =>
         TestUsers.LoginAsync(client, email, password);
-
-    private static async Task<IDictionary<string, string[]>> ReadValidationErrorsAsync(HttpResponseMessage response)
-    {
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
-        Assert.NotNull(problem);
-        return problem.Errors;
-    }
 
     private Task DeactivateAsync(string email) =>
         TestUsers.ChangeAsync(factory.Services, email, async (userManager, user) =>
