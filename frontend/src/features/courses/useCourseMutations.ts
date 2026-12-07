@@ -29,8 +29,9 @@ export function useCourseMutations() {
     remove: useMutation({
       mutationFn: deleteCourse,
       onSuccess: (_, id) => {
-        // Obrisani kolegij se odmah makne iz cachea, da ga osvježavanje ne pokuša dohvatiti (404).
-        queryClient.removeQueries({ queryKey: [...coursesQueryKey, id], exact: true })
+        // Obrisani kolegij (i njegov raspored, ključ ['courses', id, 'schedule']) odmah se makne
+        // iz cachea, da ga osvježavanje ne pokuša dohvatiti (404). Popis ['courses'] ostaje.
+        queryClient.removeQueries({ queryKey: [...coursesQueryKey, id] })
         refresh()
       },
     }),

@@ -53,6 +53,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserClock>();
 builder.Services.AddScoped<SemesterService>();
 builder.Services.AddScoped<CourseService>();
+builder.Services.AddScoped<ScheduleService>();
 
 // Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
 builder.Services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);

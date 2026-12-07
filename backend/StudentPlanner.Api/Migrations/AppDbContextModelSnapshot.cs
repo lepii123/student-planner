@@ -303,6 +303,50 @@ namespace StudentPlanner.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("StudentPlanner.Api.Models.CourseScheduleSlot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DayOfWeek")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<TimeSpan>("EndTime")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Recurrence")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<TimeSpan>("StartTime")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("CourseScheduleSlots", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CourseScheduleSlots_Time", "`EndTime` > `StartTime`");
+                        });
+                });
+
             modelBuilder.Entity("StudentPlanner.Api.Models.Semester", b =>
                 {
                     b.Property<int>("Id")
@@ -402,6 +446,15 @@ namespace StudentPlanner.Api.Migrations
                     b.HasOne("StudentPlanner.Api.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StudentPlanner.Api.Models.CourseScheduleSlot", b =>
+                {
+                    b.HasOne("StudentPlanner.Api.Models.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -65,7 +65,7 @@ public sealed class CourseService(AppDbContext db, TimeProvider timeProvider)
         return ServiceResult<CourseResponse>.Ok(ToResponse(course));
     }
 
-    /// <summary>Briše kolegij. (Od 3.3 i njegov raspored; od 3.4 zadacima postavlja CourseId = null, 8.3.)</summary>
+    /// <summary>Briše kolegij i njegov raspored (kaskada u bazi). Od 3.4 zadacima postavlja CourseId = null (8.3).</summary>
     public async Task<ServiceResult> DeleteAsync(string userId, int id)
     {
         var course = await FindAsync(userId, id);

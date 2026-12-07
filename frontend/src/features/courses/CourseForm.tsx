@@ -4,14 +4,8 @@ import { Controller, useForm } from 'react-hook-form'
 import { FieldShell } from '@/components/shared/FieldShell'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormField } from '@/components/shared/FormField'
+import { SelectField } from '@/components/shared/SelectField'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import type { Semester } from '@/features/semesters/semestersApi'
 import { ApiError } from '@/lib/apiClient'
 import { describedById } from '@/lib/fieldIds'
@@ -124,25 +118,18 @@ export function CourseForm({
         control={control}
         name="semesterId"
         render={({ field }) => (
-          <FieldShell id="course-semester" label="Semestar" error={errors.semesterId?.message}>
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger
-                id="course-semester"
-                className="h-10 w-full"
-                aria-invalid={errors.semesterId ? true : undefined}
-                aria-describedby={errors.semesterId ? describedById('course-semester') : undefined}
-              >
-                <SelectValue placeholder="Odaberi semestar" />
-              </SelectTrigger>
-              <SelectContent>
-                {semesters.map((semester) => (
-                  <SelectItem key={semester.id} value={String(semester.id)}>
-                    {semester.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldShell>
+          <SelectField
+            id="course-semester"
+            label="Semestar"
+            value={field.value}
+            onChange={field.onChange}
+            options={semesters.map((semester) => ({
+              value: String(semester.id),
+              label: semester.name,
+            }))}
+            error={errors.semesterId?.message}
+            placeholder="Odaberi semestar"
+          />
         )}
       />
 

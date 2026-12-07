@@ -1,14 +1,6 @@
 import { useState } from 'react'
 import { Controller, type Control, type FieldErrors } from 'react-hook-form'
-import { FieldShell } from '@/components/shared/FieldShell'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { describedById } from '@/lib/fieldIds'
+import { SelectField } from '@/components/shared/SelectField'
 import {
   academicYearLabel,
   academicYearOptions,
@@ -31,7 +23,10 @@ type SemesterKindFieldsProps = {
   isEditing?: boolean
 }
 
-const KINDS: SemesterKind[] = ['winter', 'summer', 'other']
+const KIND_OPTIONS = (['winter', 'summer', 'other'] as const).map((kind) => ({
+  value: kind,
+  label: KIND_LABELS[kind],
+}))
 
 /** Izbornici "Vrsta" (Zimski/Ljetni/Drugo) i "Akademska godina" (D29). */
 export function SemesterKindFields({
@@ -42,7 +37,12 @@ export function SemesterKindFields({
   isEditing = false,
 }: SemesterKindFieldsProps) {
   // Popis godina računa se jednom: sljedeća, tekuća, 6 prošlih (+ godina uređivanog semestra).
-  const [years] = useState(() => academicYearOptions(new Date(), initialYear))
+  const [yearOptions] = useState(() =>
+    academicYearOptions(new Date(), initialYear).map((year) => ({
+      value: String(year),
+      label: academicYearLabel(year),
+    })),
+  )
 
   return (
     <Controller
@@ -50,71 +50,34 @@ export function SemesterKindFields({
       name="kind"
       render={({ field: kindField }) => (
         <div className="grid grid-cols-2 gap-4">
-          <FieldShell
+          <SelectField
             id="semester-kind"
             label="Vrsta"
+            value={kindField.value}
+            onChange={(value) => {
+              kindField.onChange(value)
+              onChoice(value as SemesterKind)
+            }}
+            options={KIND_OPTIONS}
             hint={isEditing ? 'Promjena vrste ili godine ponovno predlaže datume.' : undefined}
-          >
-            <Select
-              value={kindField.value}
-              onValueChange={(value) => {
-                kindField.onChange(value)
-                onChoice(value as SemesterKind)
-              }}
-            >
-              <SelectTrigger
-                id="semester-kind"
-                className="h-10 w-full"
-                aria-describedby={isEditing ? describedById('semester-kind') : undefined}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {KINDS.map((kind) => (
-                  <SelectItem key={kind} value={kind}>
-                    {KIND_LABELS[kind]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldShell>
+          />
 
           {kindField.value !== 'other' && (
             <Controller
               control={control}
               name="academicYear"
               render={({ field: yearField }) => (
-                <FieldShell
+                <SelectField
                   id="semester-year"
                   label="Akademska godina"
+                  value={yearField.value}
+                  onChange={(value) => {
+                    yearField.onChange(value)
+                    onChoice(kindField.value, value)
+                  }}
+                  options={yearOptions}
                   error={errors.academicYear?.message}
-                >
-                  <Select
-                    value={yearField.value}
-                    onValueChange={(value) => {
-                      yearField.onChange(value)
-                      onChoice(kindField.value, value)
-                    }}
-                  >
-                    <SelectTrigger
-                      id="semester-year"
-                      className="h-10 w-full"
-                      aria-invalid={errors.academicYear ? true : undefined}
-                      aria-describedby={
-                        errors.academicYear ? describedById('semester-year') : undefined
-                      }
-                    >
-                      <SelectValue placeholder="Odaberi" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {years.map((year) => (
-                        <SelectItem key={year} value={String(year)}>
-                          {academicYearLabel(year)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FieldShell>
+                />
               )}
             />
           )}

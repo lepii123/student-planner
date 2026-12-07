@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, ListChecks, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { ArrowLeft, ListChecks, Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -8,6 +8,7 @@ import { MessagePage } from '@/components/shared/MessagePage'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { CourseSchedule } from '@/features/schedule/CourseSchedule'
 import { useSemesters } from '@/features/semesters/useSemesters'
 import { ApiError } from '@/lib/apiClient'
 import { CourseFormDialog } from './CourseFormDialog'
@@ -15,7 +16,7 @@ import { colorName } from './courseColors'
 import { useCourse } from './useCourses'
 import { useCourseMutations } from './useCourseMutations'
 
-/** Stranica kolegija (PLAN 6.4): podaci, uređivanje i brisanje; raspored (3.3) i zadaci (3.6) kasnije. */
+/** Stranica kolegija (PLAN 6.4): podaci, uređivanje, brisanje i raspored (3.3); zadaci dolaze u 3.6. */
 export function CourseDetailPage() {
   const courseId = Number(useParams().id)
   // /app/courses/abc ili /1.5 nisu ispravan id — zahtjev se ni ne šalje.
@@ -112,17 +113,7 @@ export function CourseDetailPage() {
       {deleteError && <FormAlert variant="error">{deleteError}</FormAlert>}
 
       <div className="grid grid-cols-2 gap-6">
-        <Card className="shadow-sm ring-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CalendarClock className="size-5 text-primary" aria-hidden />
-              Raspored
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Termini predavanja i vježbi uskoro će se moći dodati ovdje.
-          </CardContent>
-        </Card>
+        <CourseSchedule courseId={course.id} />
         <Card className="shadow-sm ring-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -150,7 +141,7 @@ export function CourseDetailPage() {
         onOpenChange={setConfirmOpen}
         destructive
         title="Obrisati kolegij?"
-        description={`Kolegij „${course.name}“ bit će trajno obrisan.`}
+        description={`Kolegij „${course.name}“ bit će trajno obrisan, zajedno s rasporedom.`}
         confirmLabel="Obriši"
         onConfirm={deleteConfirmed}
       />

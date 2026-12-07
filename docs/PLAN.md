@@ -217,7 +217,8 @@ student-planner/
 │       │   ├── auth/
 │       │   ├── dashboard/
 │       │   ├── semesters/
-│       │   ├── courses/          #   uklj. raspored i ocjene kolegija
+│       │   ├── courses/          #   uklj. ocjene kolegija
+│       │   ├── schedule/         #   raspored kolegija (zaseban resurs, D36)
 │       │   ├── tasks/
 │       │   ├── calendar/
 │       │   ├── grades/           #   pregled prosjeka i ECTS-a
@@ -487,6 +488,7 @@ Pravilo: `EndTime > StartTime`.
 | `TaskPriority` | Low, Medium, High, Urgent |
 | `TaskStatus` | Todo, InProgress, Completed, Cancelled |
 | `EventCategory` | University, Study, Work, SportHealth, Social, Family, Personal, Rest, Other |
+| `Weekday` | Monday = 1 … Sunday = 7 (tjedan od ponedjeljka, D36) |
 | `ScheduleKind` | Lecture, Exercise, Seminar, Lab |
 | `ScheduleRecurrence` | Weekly, EvenWeeks, OddWeeks |
 | `AnnouncementStatus` | Draft, Published, Withdrawn |
@@ -558,7 +560,7 @@ vraća middleware kad nedostaje `X-Requested-With` (10.1, D25).
 
 **Kolegiji**: `GET /courses?semesterId=`, `POST /courses`, `GET/PUT/DELETE /courses/{id}`,
 `PUT /courses/{id}/grade`
-**Raspored**: `GET/POST /courses/{id}/schedule`, `PUT/DELETE /courses/{id}/schedule/{slotId}`
+**Raspored**: `GET/POST /courses/{id}/schedule`, `GET/PUT/DELETE /courses/{id}/schedule/{slotId}`
 
 **Zadaci**
 | Metoda | Putanja | Opis |
@@ -952,6 +954,10 @@ zapis → `404`) na bazi `studentplanner_test`.
 3. **3.3 Raspored kolegija:** `CourseScheduleSlot` + migracija, CRUD pod `/courses/{id}/schedule`
    (`EndTime > StartTime`, parni/neparni tjedan); prikaz i uređivanje na stranici kolegija.
    Generiranje termina u kalendaru je Faza 4.
+   *Rezultat:* `ScheduleService`/`CourseScheduleController` (tuđi ili nepostojeći kolegij i
+   termin drugog kolegija `404`; kraj ≤ početak `400` uz `EndTime`); enum `Weekday` (pon = 1 … ned = 7);
+   brisanje kolegija i semestra kaskadno briše raspored; kartica „Raspored“ na stranici kolegija
+   (dodavanje, uređivanje, brisanje s potvrdom; izbornik vremena u koracima od 15 min). Odluka D36.
 4. **3.4 Zadaci — backend:** `TaskItem` + `Subtask` + migracija, CRUD, `PATCH /tasks/{id}/status`
    (`CompletedAtUtc`), filtri, pretraga, straničenje; pravila 7.1 i 7.2 („kasni“, „hitno“) uz
    unit testove.
@@ -1117,6 +1123,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D33 | Enumi u JSON-u su **tekst** („current“), ne broj — atribut `[JsonConverter(JsonStringEnumConverter<T>)]` i `[JsonStringEnumMemberName]` na samom enumu | Čitljiv API i stabilan ugovor (redoslijed članova enuma ne mijenja odgovor); atribut na tipu vrijedi i u odgovorima, i u testovima, i u OpenAPI dokumentu |
 | D34 | **Brisanje semestra briše i njegove kolegije** (s rasporedom); zadaci i događaji tih kolegija ostaju bez kolegija (`CourseId = null`). *(Promjena: prvotno 8.3 — zabranjeno dok semestar ima kolegija, `409`.)* | Odluka korisnika: ako semestar briše, njegovi kolegiji mu više nisu bitni. Uz D31 (uređivanje i prošlih) više ne treba zaštita od zaglavljenog semestra; zadaci ostaju jer mogu biti važni i bez kolegija. Ostvaruje se u 3.2, uz jasnu potvrdu na frontendu |
 | D35 | Kolegij: **ECTS cijeli broj 1–30**; **boja** bilo koja `#RRGGBB` (frontend nudi paletu od 10 imenovanih boja); kratica do 10 znakova; tuđi ili nepostojeći semestar u tijelu zahtjeva → `400` uz `SemesterId` (ne `404`, jer URL nije semestar); kolegij se smije **premjestiti** u drugi vlastiti semestar; stupac `FinalGrade` postoji od 3.2, a mijenja se tek kroz `PUT /courses/{id}/grade` (Faza 4) | Hrvatski ECTS su cijeli brojevi; paleta je stvar sučelja, a API ostaje općenit. `400` jasno kaže koje polje ne valja, a tuđi i nepostojeći semestar izgledaju isto (ne otkriva se što postoji). Stupac ocjene odmah, da Faza 4 ne treba novu migraciju za postojeću tablicu |
+| D36 | Raspored: termini se **smiju preklapati** (i unutar kolegija i s drugim kolegijima); dopušteno je **svih 7 dana**; vrijeme se na frontendu bira iz izbornika u **koracima od 15 min** (24-satni oblik), a API prima bilo koje vrijeme; novi termin traje **1,5 h** (dva školska sata) i **nastavlja se na zadnje dodani** (isti dan, od njegova kraja), a bez termina je ponedjeljak 08:00–09:30; promjena početka pomiče i kraj (trajanje ostaje); dan je vlastiti enum `Weekday` (pon = 1 … ned = 7, ne `System.DayOfWeek`); enumi rasporeda u bazi su **tekst**; dodan `GET /courses/{id}/schedule/{slotId}` (za `Location` nakon `POST`); frontend raspored je u zasebnoj mapi `features/schedule/` (vlastiti API, pogl. 5); termin ne prelazi ponoć (`EndTime > StartTime`) | Odluka korisnika: alternativne grupe vježbi i subotnja nastava su stvarni slučajevi, a zabrana preklapanja traži pravilo koje nije u pogl. 7. Izbornik izbjegava AM/PM iz preglednika (kao D30 za datume); prijedlog odgovara uobičajenom rasporedu (predavanje pa vježbe zaredom), a lako se promijeni. Prijelaz ponoći treba tek za vlastite događaje (učenje), koji imaju puni datum i vrijeme (`StartAtUtc`/`EndAtUtc`), pa ne ovisi o ovome. Tjedan od ponedjeljka daje ispravan poredak bez pretvorbe; tekst u bazi je čitljiv i ne ovisi o redoslijedu u enumu |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 
