@@ -13,7 +13,7 @@ describe('semesterDeleteText', () => {
     [21, 'zajedno s 21 kolegijem i rasporedom.'],
   ])('%i kolegija → "%s"', (count, ending) => {
     expect(semesterDeleteText('Zimski', count)).toBe(
-      `Semestar „Zimski“ bit će trajno obrisan, ${ending}`,
+      `Semestar „Zimski“ bit će trajno obrisan, ${ending} Zadaci ostaju, ali bez kolegija.`,
     )
   })
 })

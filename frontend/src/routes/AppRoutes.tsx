@@ -8,6 +8,7 @@ import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { SemestersPage } from '@/features/semesters/SemestersPage'
+import { TasksPage } from '@/features/tasks/TasksPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { LandingLayout } from '@/layouts/LandingLayout'
@@ -38,7 +39,7 @@ export function AppRoutes() {
             <Route path="/app/calendar" element={<ComingSoonPage title="Kalendar" />} />
             <Route path="/app/semesters" element={<SemestersPage />} />
             <Route path="/app/courses/:id" element={<CourseDetailPage />} />
-            <Route path="/app/tasks" element={<ComingSoonPage title="Zadaci" />} />
+            <Route path="/app/tasks" element={<TasksPage />} />
             <Route path="/app/grades" element={<ComingSoonPage title="Ocjene" />} />
             <Route path="/app/announcements" element={<ComingSoonPage title="Obavijesti" />} />
             <Route path="/app/settings" element={<ComingSoonPage title="Postavke" />} />

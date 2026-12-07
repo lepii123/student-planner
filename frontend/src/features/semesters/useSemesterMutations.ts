@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { coursesQueryKey } from '@/features/courses/useCourses'
+import { tasksQueryKey } from '@/features/tasks/useTasks'
 import {
   createSemester,
   deleteSemester,
@@ -15,9 +16,14 @@ import { semestersQueryKey } from './useSemesters'
 export function useSemesterMutations() {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: semestersQueryKey })
-  // Brisanje semestra briše i njegove kolegije (D34), pa se osvježavaju i kolegiji.
+  // Brisanje semestra briše i njegove kolegije (D34), pa se osvježavaju i kolegiji te zadaci
+  // (njihov CourseId postaje null, D37).
   const refreshWithCourses = () =>
-    Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: coursesQueryKey })])
+    Promise.all([
+      refresh(),
+      queryClient.invalidateQueries({ queryKey: coursesQueryKey }),
+      queryClient.invalidateQueries({ queryKey: tasksQueryKey }),
+    ])
 
   return {
     create: useMutation({

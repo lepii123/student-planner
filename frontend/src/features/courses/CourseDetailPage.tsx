@@ -141,7 +141,7 @@ export function CourseDetailPage() {
         onOpenChange={setConfirmOpen}
         destructive
         title="Obrisati kolegij?"
-        description={`Kolegij „${course.name}“ bit će trajno obrisan, zajedno s rasporedom.`}
+        description={`Kolegij „${course.name}“ bit će trajno obrisan, zajedno s rasporedom. Njegovi zadaci ostaju, ali bez kolegija.`}
         confirmLabel="Obriši"
         onConfirm={deleteConfirmed}
       />

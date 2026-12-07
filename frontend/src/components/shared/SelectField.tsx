@@ -17,6 +17,7 @@ type SelectFieldProps = {
   error?: string
   hint?: string
   placeholder?: string
+  disabled?: boolean
 }
 
 /** Oznaka + izbornik (shadcn Select) + greška ili objašnjenje, povezani za čitače zaslona. */
@@ -29,10 +30,11 @@ export function SelectField({
   error,
   hint,
   placeholder = 'Odaberi',
+  disabled,
 }: SelectFieldProps) {
   return (
     <FieldShell id={id} label={label} error={error} hint={hint}>
-      <Select value={value} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger
           id={id}
           className="h-10 w-full"
