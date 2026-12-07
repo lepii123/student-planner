@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using StudentPlanner.Api.Configuration;
 using StudentPlanner.Api.Dtos;
 using StudentPlanner.Api.Dtos.Tasks;
 using StudentPlanner.Api.Services;
@@ -33,8 +34,12 @@ public sealed class TasksController(TaskService taskService) : ApiControllerBase
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
 
-    /// <summary>Novi zadatak (status je uvijek "todo"); može odmah sadržavati do 50 podzadataka.</summary>
+    /// <summary>
+    /// Novi zadatak (status je uvijek "todo"); može odmah sadržavati do 50 podzadataka. Tijelo se
+    /// najprije provjerava JSON Schemom (GET /api/v1/schemas/create-task, PLAN 9.3).
+    /// </summary>
     [HttpPost]
+    [ValidateJsonSchema(JsonSchemaValidator.CreateTask)]
     [ProducesResponseType<TaskResponse>(StatusCodes.Status201Created, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<ActionResult<TaskResponse>> Create(CreateTaskRequest request)

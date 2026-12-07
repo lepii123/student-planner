@@ -34,7 +34,8 @@ dotnet run --launch-profile http
 - Health: http://localhost:5282/api/v1/health
 - API dokumentacija (Scalar): http://localhost:5282/scalar
 - Zahtjevi koji mijenjaju podatke (POST/PUT/PATCH/DELETE) moraju imati header
-  `X-Requested-With: XMLHttpRequest` (zaštita od CSRF-a); u Scalaru/Brunu ga treba dodati ručno.
+  `X-Requested-With: XMLHttpRequest` (zaštita od CSRF-a); u Scalaru ga treba dodati ručno
+  (Bruno kolekcija ga već šalje).
 
 ### Google Calendar (povezivanje)
 1. U [Google Cloud Consoleu](https://console.cloud.google.com) napraviti projekt, uključiti
@@ -75,6 +76,20 @@ dotnet test                  # unit + integracijski (baza studentplanner_test, M
 `dotnet-ef` se **ne** instalira globalno: verzija je zapisana u `backend/dotnet-tools.json`
 i mora odgovarati EF Core paketima u projektu. Popis potrebnih postavki je u
 `backend/StudentPlanner.Api/appsettings.Example.json`; tajne idu samo u user-secrets.
+
+### API testovi (Bruno)
+Ručni testovi API-ja su u [`api-tests/`](api-tests/) (Bruno kolekcija; uključuje valjan i nevaljan
+zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3).
+1. Pokrenuti backend (vidi gore).
+2. Kopirati `api-tests/.env.example` u `api-tests/.env` i upisati e-mail i lozinku računa kojim se
+   prijavljuje u aplikaciju. `.env` je u `.gitignore`.
+3. U [Brunu](https://www.usebruno.com) (*Open Collection* → mapa `api-tests`) odabrati okruženje
+   `Local` i pokrenuti kolekciju (*Run*), ili iz terminala:
+   ```powershell
+   cd api-tests
+   npx @usebruno/cli run --env Local
+   ```
+Kolekcija stvori jedan zadatak i na kraju ga obriše.
 
 ### Frontend
 Preduvjet: Node.js 22 LTS (22.12 ili noviji).

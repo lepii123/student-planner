@@ -1,0 +1,43 @@
+meta {
+  name: Create task (invalid - schema)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/tasks
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "",
+    "type": "party",
+    "priority": "high",
+    "dueDate": "2031-01-20",
+    "dueTime": "25:00",
+    "estimatedMinutes": "90",
+    "titel": "tipfeler"
+  }
+}
+
+docs {
+  Nevaljan primjer za JSON Schemu (PLAN 9.3, O14). Shema odbija tijelo prije DTO-a:
+  - `title` prazan (minLength 1)
+  - `type` nije u enumu
+  - `dueTime` ne odgovara uzorku HH:mm
+  - `estimatedMinutes` je tekst, a ne broj
+  - `titel` je nepoznato polje (additionalProperties: false) — to DataAnnotations ne bi uhvatile
+}
+
+tests {
+  test("400 ProblemDetails", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+  });
+
+  test("greška za svako neispravno polje", function () {
+    expect(res.getBody().errors).to.have.all.keys("Title", "Type", "DueTime", "EstimatedMinutes", "Titel");
+  });
+}

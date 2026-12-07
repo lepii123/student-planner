@@ -1,0 +1,44 @@
+meta {
+  name: Create task (valid)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/tasks
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Kolokvij iz baza podataka",
+    "description": "Normalizacija i SQL upiti",
+    "type": "colloquium",
+    "priority": "high",
+    "dueDate": "2031-01-20",
+    "dueTime": "09:15",
+    "estimatedMinutes": 240,
+    "subtasks": [
+      { "title": "Ponoviti normalizaciju" },
+      { "title": "Riješiti stare kolokvije", "isDone": false }
+    ]
+  }
+}
+
+script:post-response {
+  // ID za sljedeće zahtjeve (dohvat i brisanje), da ponovljena pokretanja ne gomilaju zadatke.
+  bru.setVar("taskId", res.getBody().id);
+}
+
+tests {
+  test("prolazi JSON Schemu i stvara zadatak (201)", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getHeader("location")).to.contain("/api/v1/tasks/");
+  });
+
+  test("novi zadatak je todo, s 2 podzadatka", function () {
+    expect(res.getBody().status).to.equal("todo");
+    expect(res.getBody().subtasks).to.have.length(2);
+  });
+}

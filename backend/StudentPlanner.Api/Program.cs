@@ -63,6 +63,7 @@ builder.Services.AddScoped<CourseService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<SubtaskService>();
+builder.Services.AddSingleton<JsonSchemaValidator>(); // sheme iz Schemas/ (PLAN 9.3)
 
 // Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
 builder.Services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);
@@ -81,6 +82,9 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// Sheme se učitaju odmah: neispravna shema ruši pokretanje, a ne prvi POST /tasks.
+app.Services.GetRequiredService<JsonSchemaValidator>();
 
 // --- HTTP pipeline (redoslijed je bitan: prvi middleware omata sve ostale) ---
 

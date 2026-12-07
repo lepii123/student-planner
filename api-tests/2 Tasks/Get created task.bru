@@ -1,0 +1,19 @@
+meta {
+  name: Get created task
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/tasks/{{taskId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 i isti zadatak", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().id).to.equal(bru.getVar("taskId"));
+    expect(res.getBody().dueTime).to.equal("09:15:00");
+  });
+}

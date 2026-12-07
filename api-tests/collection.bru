@@ -1,0 +1,19 @@
+meta {
+  name: StudentPlanner
+}
+
+headers {
+  X-Requested-With: XMLHttpRequest
+}
+
+docs {
+  Ručno testiranje API-ja (PLAN 3.5, 9.3, 12.2).
+
+  1. Pokreni backend: `cd backend/StudentPlanner.Api && dotnet run --launch-profile http`.
+  2. Kopiraj `.env.example` u `.env` i upiši e-mail i lozinku računa kojim se prijavljuješ u
+     aplikaciju. `.env` je u `.gitignore`. Zahtjevi stvaraju i brišu jedan zadatak na tom računu.
+  3. U Brunu: Open Collection → mapa `api-tests`, okruženje `Local`, pa Run (ili zahtjev po zahtjev).
+
+  Header `X-Requested-With` je postavljen za cijelu kolekciju (CSRF zaštita, PLAN 10.1).
+  Kolačić s prijave Bruno pamti sam, kao preglednik.
+}

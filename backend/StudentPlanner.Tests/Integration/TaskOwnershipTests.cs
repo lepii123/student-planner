@@ -70,8 +70,9 @@ public sealed class TaskOwnershipTests(TestWebApplicationFactory factory)
     }
 
     [Fact]
-    public async Task Create_IgnoresServerControlledFields()
+    public async Task Create_WithServerControlledFields_IsRejectedBySchema()
     {
+        // POST: shema ima additionalProperties: false, pa se podmetanje odbija s 400 (D38).
         var client = await TestUsers.LoggedInClientAsync(factory);
 
         var response = await client.PostAsJsonAsync(TaskApi.Url, new
@@ -79,17 +80,39 @@ public sealed class TaskOwnershipTests(TestWebApplicationFactory factory)
             title = "Zadaća",
             type = "assignment",
             priority = "low",
-            status = "completed",                         // novi zadatak je uvijek todo
+            status = "completed",
+            completedAtUtc = "2020-01-01T00:00:00Z",
+            userId = "neki-drugi-korisnik",
+            id = 424242,
+        });
+
+        Assert.Equal(["CompletedAtUtc", "Id", "Status", "UserId"],
+            (await ProblemAssert.ValidationErrorsAsync(response)).Keys.Order());
+        Assert.Equal(0, (await TaskApi.ListAsync(client)).TotalCount);
+    }
+
+    [Fact]
+    public async Task Update_IgnoresServerControlledFields()
+    {
+        // PUT nema shemu: DTO ta polja nema, pa se tiho preskaču (mass assignment ne prolazi).
+        var client = await TestUsers.LoggedInClientAsync(factory);
+        var task = await TaskApi.CreateAsync(client);
+
+        var response = await client.PutAsJsonAsync($"{TaskApi.Url}/{task.Id}", new
+        {
+            title = "Zadaća",
+            type = "assignment",
+            priority = "low",
+            status = "completed",                         // status samo kroz PATCH (D14)
             completedAtUtc = "2020-01-01T00:00:00Z",
             userId = "neki-drugi-korisnik",
             id = 424242,
         });
 
         response.EnsureSuccessStatusCode();
-        var task = (await response.Content.ReadFromJsonAsync<TaskResponse>())!;
-        Assert.Equal(TaskItemStatus.Todo, task.Status);
-        Assert.Null(task.CompletedAtUtc);
-        Assert.NotEqual(424242, task.Id);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"{TaskApi.Url}/{task.Id}")).StatusCode);
+        var updated = await TaskApi.GetAsync(client, task.Id);
+        Assert.Equal(TaskItemStatus.Todo, updated.Status);
+        Assert.Null(updated.CompletedAtUtc);
+        Assert.Equal(task.Id, updated.Id);
     }
 }
