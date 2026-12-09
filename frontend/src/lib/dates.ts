@@ -30,3 +30,11 @@ export function fromIsoDate(isoDate: string): Date {
 export function addDaysToIsoDate(isoDate: string, days: number): string {
   return toIsoDate(addDays(parseISO(isoDate), days))
 }
+
+/**
+ * Trenutak s backenda (UTC, "…Z", D27) → lokalni datum i vrijeme preglednika: "05/12/2026 14:30".
+ * Za razliku od rokova, ovdje se zona MORA primijeniti: Date pretvori UTC u lokalno vrijeme.
+ */
+export function formatDateTime(utcInstant: string): string {
+  return format(new Date(utcInstant), 'dd/MM/yyyy HH:mm')
+}

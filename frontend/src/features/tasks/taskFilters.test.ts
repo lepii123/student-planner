@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_FILTERS,
   hasActiveFilters,
+  isOpenStatus,
   parseTaskFilters,
   taskFiltersToParams,
   toTaskQuery,
@@ -96,5 +97,16 @@ describe('toTaskQuery', () => {
 
   it('"svi" ne filtrira po statusu', () => {
     expect(toTaskQuery({ ...DEFAULT_FILTERS, view: 'all' }).status).toEqual([])
+  })
+})
+
+describe('isOpenStatus', () => {
+  it.each([
+    ['todo', true],
+    ['inProgress', true],
+    ['completed', false],
+    ['cancelled', false],
+  ] as const)('%s → %s', (status, expected) => {
+    expect(isOpenStatus(status)).toBe(expected)
   })
 })

@@ -32,7 +32,8 @@ export function TaskFormDialog({
         <DialogHeader>
           <DialogTitle>{taskId ? 'Uredi zadatak' : 'Novi zadatak'}</DialogTitle>
           <DialogDescription>
-            Zadaća, ispit, kolokvij ili bilo što s rokom. Status mijenjaš na kartici zadatka.
+            Zadaća, ispit, kolokvij ili bilo što s rokom. Status mijenjaš na kartici ili stranici
+            zadatka.
           </DialogDescription>
         </DialogHeader>
         {/* DialogContent sadržaj ionako ukloni kad se prozor zatvori (pa se forma svaki put

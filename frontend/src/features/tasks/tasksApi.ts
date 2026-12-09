@@ -124,3 +124,24 @@ export function changeTaskStatus(id: number, status: TaskStatus): Promise<Task> 
 export function deleteTask(id: number): Promise<void> {
   return apiDelete(`${URL}/${id}`)
 }
+
+/** Tijelo za novi ili izmijenjeni podzadatak (POST/PUT …/subtasks). */
+export type SaveSubtaskRequest = { title: string; isDone: boolean }
+
+/** Novi podzadatak dolazi na kraj popisa; 51. podzadatak backend odbija s 409 (D37). */
+export function createSubtask(taskId: number, request: SaveSubtaskRequest): Promise<Subtask> {
+  return apiPost<Subtask>(`${URL}/${taskId}/subtasks`, request)
+}
+
+/** Ista izmjena služi za preimenovanje i za kvačicu "gotovo". */
+export function updateSubtask(
+  taskId: number,
+  subtaskId: number,
+  request: SaveSubtaskRequest,
+): Promise<Subtask> {
+  return apiPut<Subtask>(`${URL}/${taskId}/subtasks/${subtaskId}`, request)
+}
+
+export function deleteSubtask(taskId: number, subtaskId: number): Promise<void> {
+  return apiDelete(`${URL}/${taskId}/subtasks/${subtaskId}`)
+}

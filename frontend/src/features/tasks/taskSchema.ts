@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { TASK_PRIORITIES, TASK_TYPES } from './tasksApi'
 
 export const MAX_SUBTASKS = 50
+/** Najdulji naziv podzadatka (backend: SaveSubtaskRequest, StringLength 200). */
+export const SUBTASK_TITLE_MAX = 200
 
 /**
  * Forma zadatka: ista pravila kao backend (SaveTaskRequest / JSON Schema 9.3), da se greška vidi
@@ -37,7 +39,7 @@ export const taskSchema = z
             .string()
             .trim()
             .min(1, 'Upiši naziv podzadatka ili ga ukloni.')
-            .max(200, 'Naziv može imati najviše 200 znakova.'),
+            .max(SUBTASK_TITLE_MAX, `Naziv može imati najviše ${SUBTASK_TITLE_MAX} znakova.`),
         }),
       )
       .max(MAX_SUBTASKS, `Najviše ${MAX_SUBTASKS} podzadataka.`),

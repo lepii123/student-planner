@@ -1,3 +1,4 @@
+import { MAX_INT, parsePositiveInt } from '@/lib/positiveInt'
 import {
   TASK_PRIORITIES,
   TASK_TYPES,
@@ -24,6 +25,11 @@ const VIEW_STATUSES: Record<StatusView, TaskStatus[]> = {
   all: [],
 }
 
+/** Je li zadatak otvoren (7.2): samo otvorenom se prikazuje "za N dana", završen je prekrižen. */
+export function isOpenStatus(status: TaskStatus): boolean {
+  return VIEW_STATUSES.open.includes(status)
+}
+
 export type TaskFilters = {
   view: StatusView
   type?: TaskType
@@ -43,25 +49,17 @@ function oneOf<T extends string>(values: readonly T[], value: string | null): T 
 // Granice backenda (D37, TaskFilter): veće vrijednosti bi dale 400 koji "Pokušaj ponovno" ne
 // može popraviti, pa se iz adrese ignoriraju ili skraćuju.
 const MAX_PAGE = 1000
-const MAX_ID = 2147483647
 export const MAX_SEARCH_LENGTH = 200
-
-function positiveInt(value: string | null, max: number): number | undefined {
-  const number = Number(value)
-  return value !== null && Number.isInteger(number) && number > 0 && number <= max
-    ? number
-    : undefined
-}
 
 export function parseTaskFilters(params: URLSearchParams): TaskFilters {
   return {
     view: oneOf(STATUS_VIEWS, params.get('status')) ?? 'open',
     type: oneOf(TASK_TYPES, params.get('type')),
     priority: oneOf(TASK_PRIORITIES, params.get('priority')),
-    courseId: positiveInt(params.get('course'), MAX_ID),
+    courseId: parsePositiveInt(params.get('course'), MAX_INT),
     urgent: params.get('urgent') === 'true',
     search: params.get('search')?.trim().slice(0, MAX_SEARCH_LENGTH) ?? '',
-    page: positiveInt(params.get('page'), MAX_PAGE) ?? 1,
+    page: parsePositiveInt(params.get('page'), MAX_PAGE) ?? 1,
   }
 }
 

@@ -45,9 +45,18 @@ export function useTaskMutations() {
     remove: useMutation({
       mutationFn: (id: number) => deleteTask(id),
       onSuccess: (_, id) => {
-        // Obrisani detalj se makne odmah, da ga osvježavanje ne pokuša dohvatiti (404).
-        queryClient.removeQueries({ queryKey: [...tasksQueryKey, 'detail', id] })
-        void refresh()
+        // Obrisani detalj se ne smije ponovno dohvaćati (404). Ako je otvoren (brisanje sa
+        // stranice zadatka), stranica se još jednom iscrta prije odlaska na popis: da je query
+        // uklonjen, useQuery bi napravio novi, prazan i poslao GET. Zato se preskače u
+        // osvježavanju, a iz cachea se odmah briše samo ako ga nitko ne prikazuje; inače ga
+        // TanStack makne sam kad se stranica zatvori.
+        const isDeletedDetail = (queryKey: readonly unknown[]) =>
+          queryKey[1] === 'detail' && queryKey[2] === id
+        queryClient.removeQueries({ queryKey: [...tasksQueryKey, 'detail', id], type: 'inactive' })
+        void queryClient.invalidateQueries({
+          queryKey: tasksQueryKey,
+          predicate: (query) => !isDeletedDetail(query.queryKey),
+        })
       },
       onError: refreshIfGone,
     }),

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { addDaysToIsoDate, formatDate, formatDateRange, fromIsoDate, toIsoDate } from './dates'
+import {
+  addDaysToIsoDate,
+  formatDate,
+  formatDateRange,
+  formatDateTime,
+  fromIsoDate,
+  toIsoDate,
+} from './dates'
 
 describe('formatDate', () => {
   it.each([
@@ -31,5 +38,16 @@ describe('addDaysToIsoDate', () => {
     ['2026-12-31', 1, '2027-01-01'],
   ])('%s + %i → %s', (iso, days, expected) => {
     expect(addDaysToIsoDate(iso, days)).toBe(expected)
+  })
+})
+
+describe('formatDateTime', () => {
+  // Testovi rade u zoni Europe/Zagreb (vite.config.ts → test.env.TZ).
+  it.each([
+    ['2026-12-05T13:30:00Z', '05/12/2026 14:30'], // zimsko vrijeme, UTC+1
+    ['2026-07-01T12:00:00Z', '01/07/2026 14:00'], // ljetno vrijeme, UTC+2
+    ['2026-12-31T23:30:00Z', '01/01/2027 00:30'], // lokalno je već sljedeći dan (i godina)
+  ])('%s → %s', (instant, expected) => {
+    expect(formatDateTime(instant)).toBe(expected)
   })
 })

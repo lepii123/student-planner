@@ -1,4 +1,5 @@
 import { CalendarClock, Clock, EllipsisVertical, Pencil, Trash2 } from 'lucide-react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -13,6 +14,7 @@ import { dueCountdown, formatDue, formatEstimate } from './taskDue'
 import { TaskStatusSelect } from './TaskStatusSelect'
 import { TaskTags } from './TaskTags'
 import type { TaskListItem, TaskStatus } from './tasksApi'
+import { isOpenStatus } from './taskFilters'
 
 type TaskCardProps = {
   task: TaskListItem
@@ -26,10 +28,11 @@ type TaskCardProps = {
 
 /**
  * Kartica zadatka (PLAN 6.2): kolegij, naslov, tagovi, rok s brojem preostalih dana i napredak
- * podzadataka. Status se mijenja izravno na kartici; uređivanje i brisanje su u izborniku.
+ * podzadataka. Naslov vodi na detalj zadatka. Status se mijenja izravno na kartici; uređivanje i
+ * brisanje su u izborniku.
  */
 export function TaskCard({ task, today, onEdit, onDelete, onStatusChange, busy }: TaskCardProps) {
-  const isOpen = task.status === 'todo' || task.status === 'inProgress'
+  const isOpen = isOpenStatus(task.status)
 
   return (
     <Card className="shadow-sm ring-0">
@@ -73,7 +76,9 @@ export function TaskCard({ task, today, onEdit, onDelete, onStatusChange, busy }
             !isOpen && 'text-muted-foreground line-through',
           )}
         >
-          {task.title}
+          <Link to={`/app/tasks/${task.id}`} className="hover:underline">
+            {task.title}
+          </Link>
         </h3>
 
         <TaskTags {...task} />

@@ -1,4 +1,4 @@
-import { ArrowLeft, ListChecks, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { ArrowLeft, Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -7,22 +7,28 @@ import { FormAlert } from '@/components/shared/FormAlert'
 import { MessagePage } from '@/components/shared/MessagePage'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CourseSchedule } from '@/features/schedule/CourseSchedule'
 import { useSemesters } from '@/features/semesters/useSemesters'
 import { ApiError } from '@/lib/apiClient'
+import { parsePositiveInt } from '@/lib/positiveInt'
 import { CourseFormDialog } from './CourseFormDialog'
 import { colorName } from './courseColors'
+import { CourseTasks } from './CourseTasks'
 import { useCourse } from './useCourses'
 import { useCourseMutations } from './useCourseMutations'
 
-/** Stranica kolegija (PLAN 6.4): podaci, uređivanje, brisanje i raspored (3.3); zadaci dolaze u 3.6. */
+/** Stranica kolegija (PLAN 6.4): podaci, uređivanje, brisanje, raspored (3.3) i otvoreni zadaci (3.6b). */
 export function CourseDetailPage() {
-  const courseId = Number(useParams().id)
   // /app/courses/abc ili /1.5 nisu ispravan id — zahtjev se ni ne šalje.
-  const validId = Number.isInteger(courseId) && courseId > 0
+  const courseId = parsePositiveInt(useParams().id)
   const navigate = useNavigate()
-  const { data: course, isPending, isError, error, refetch } = useCourse(courseId, validId)
+  const {
+    data: course,
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useCourse(courseId ?? 0, courseId !== undefined)
   const { data: semesters, isError: semestersFailed } = useSemesters()
   const { remove } = useCourseMutations()
   const [editing, setEditing] = useState(false)
@@ -30,7 +36,7 @@ export function CourseDetailPage() {
   const [deleteError, setDeleteError] = useState<string>()
 
   // Neispravan id, nepostojeći ILI tuđi kolegij (backend vraća 404 za oba, D8) — ista poruka.
-  if (!validId || (isError && error instanceof ApiError && error.status === 404)) {
+  if (courseId === undefined || (isError && error instanceof ApiError && error.status === 404)) {
     return (
       <MessagePage
         icon={SearchX}
@@ -114,17 +120,7 @@ export function CourseDetailPage() {
 
       <div className="grid grid-cols-2 gap-6">
         <CourseSchedule courseId={course.id} />
-        <Card className="shadow-sm ring-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ListChecks className="size-5 text-primary" aria-hidden />
-              Zadaci
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Zadaci, ispiti i kolokviji ovog kolegija uskoro će biti ovdje.
-          </CardContent>
-        </Card>
+        <CourseTasks courseId={course.id} />
       </div>
 
       {semesters && (
