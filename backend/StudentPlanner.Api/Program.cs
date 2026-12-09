@@ -117,5 +117,7 @@ app.MapControllers();
 
 // Demo korisnici (ako su uključeni i lozinka je u user-secrets); ne ruši pokretanje (D23).
 await DemoUserSeeder.TrySeedAsync(app.Services);
+// Demo podaci za demo studenta (semestri, kolegiji, raspored, zadaci), samo ako ih još nema (D40).
+await DemoDataSeeder.TrySeedAsync(app.Services);
 
 app.Run();

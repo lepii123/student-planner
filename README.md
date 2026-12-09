@@ -63,6 +63,14 @@ user-secrets `DemoUsers:Password`:
 | `urednik@studentplanner.hr` | Urednik |
 | `student@studentplanner.hr` | Student |
 
+Demo student pri prvom pokretanju dobije i **primjere podataka** (prošli, tekući i nadolazeći
+semestar, kolegiji s rasporedom, 20-ak zadataka s rokovima relativnim na današnji dan), ali samo
+ako još nema ni semestara ni zadataka. Za svježe primjere obriši demo studenta (njegovi podaci se
+brišu s njim) i ponovno pokreni backend, koji ga stvori iznova:
+```sql
+DELETE FROM AspNetUsers WHERE Email = 'student@studentplanner.hr';
+```
+
 ### Testovi
 ```powershell
 cd backend/StudentPlanner.Tests

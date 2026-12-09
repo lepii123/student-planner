@@ -1,0 +1,169 @@
+using Microsoft.EntityFrameworkCore;
+using StudentPlanner.Api.Configuration;
+using StudentPlanner.Api.Models;
+
+namespace StudentPlanner.Api.Data;
+
+/// <summary>
+/// Demo podaci za demo studenta (D40): prošli, tekući i nadolazeći semestar, kolegiji s rasporedom
+/// i oko 20 zadataka (DemoData.cs). Samo u razvoju, uz demo korisnike (D23), i samo ako demo
+/// student nema ni semestara ni zadataka — postojeći podaci se nikad ne mijenjaju ni ne dupliraju
+/// (zadaci ostaju i kad se semestri obrišu, pa uvjet gleda oboje). Za svježe podatke obriše se
+/// demo student (README); pri idućem pokretanju backend ga stvori iznova, s podacima.
+/// </summary>
+public static class DemoDataSeeder
+{
+    public const string StudentEmail = "student@studentplanner.hr";
+
+    private const string TimeZoneId = "Europe/Zagreb"; // zadana zona korisnika (AppUser)
+    private const int SemesterWeeks = 16; // uobičajeno trajanje (D29)
+
+    /// <summary>Poziva se pri pokretanju, nakon demo korisnika; greška se samo zapiše u log (D23).</summary>
+    public static async Task TrySeedAsync(IServiceProvider services)
+    {
+        var options = services.GetRequiredService<IConfiguration>()
+            .GetSection(DemoUserOptions.SectionName).Get<DemoUserOptions>() ?? new DemoUserOptions();
+        if (!options.Enabled)
+        {
+            return;
+        }
+
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DemoDataSeeder));
+        try
+        {
+            if (await SeedAsync(services))
+            {
+                logger.LogInformation("Demo podaci su stvoreni za {Email}.", StudentEmail);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Demo podaci nisu stvoreni.");
+        }
+    }
+
+    /// <summary>Stvara podatke ako demo student postoji i nema ništa; vraća je li išta stvoreno.</summary>
+    public static async Task<bool> SeedAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+
+        var userId = await db.Users.Where(u => u.Email == StudentEmail).Select(u => u.Id).SingleOrDefaultAsync();
+        if (userId is null
+            || await db.Semesters.AnyAsync(s => s.UserId == userId)
+            || await db.TaskItems.AnyAsync(t => t.UserId == userId))
+        {
+            return false;
+        }
+
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var today = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId)).DateTime);
+
+        // Sve ili ništa: ako nešto pukne na pola, idući pokušaj kreće od praznog.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        // Tekući semestar počinje u ponedjeljak prije 9 tjedana; ostali su 2 tjedna prije/poslije.
+        var currentStart = MondayOf(today).AddDays(-9 * 7);
+        var current = NewSemester(userId, currentStart, nowUtc);
+        var past = NewSemester(userId, currentStart.AddDays(-(SemesterWeeks + 2) * 7), nowUtc);
+        var upcoming = NewSemester(userId, current.EndDate.AddDays(2 * 7 + 1), nowUtc);
+        db.Semesters.AddRange(past, current, upcoming);
+        await db.SaveChangesAsync(); // treba Id semestara za kolegije
+
+        var currentCourses = AddCourses(db, userId, current.Id, DemoData.CurrentCourses, nowUtc);
+        AddCourses(db, userId, past.Id, DemoData.PastCourses, nowUtc);
+        AddCourses(db, userId, upcoming.Id, DemoData.UpcomingCourses, nowUtc);
+        await db.SaveChangesAsync(); // treba Id kolegija za raspored i zadatke
+
+        foreach (var (seed, course) in currentCourses)
+        {
+            db.CourseScheduleSlots.AddRange(seed.Slots.Select(slot => new CourseScheduleSlot
+            {
+                CourseId = course.Id,
+                DayOfWeek = slot.Day,
+                StartTime = TimeOnly.Parse(slot.Start),
+                EndTime = TimeOnly.Parse(slot.End),
+                Kind = slot.Kind,
+                Recurrence = slot.Recurrence,
+                Location = slot.Location,
+            }));
+        }
+
+        var courseIds = currentCourses.ToDictionary(pair => pair.Seed.Abbreviation, pair => pair.Course.Id);
+        db.TaskItems.AddRange(DemoData.Tasks.Select(seed => NewTask(userId, seed, courseIds, today, nowUtc)));
+        await db.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+        return true;
+    }
+
+    private static DateOnly MondayOf(DateOnly date) =>
+        date.AddDays(-(((int)date.DayOfWeek + 6) % 7)); // DayOfWeek: nedjelja = 0
+
+    private static Semester NewSemester(string userId, DateOnly start, DateTime nowUtc) => new()
+    {
+        UserId = userId,
+        Name = SemesterName(start),
+        StartDate = start,
+        EndDate = start.AddDays(SemesterWeeks * 7 - 1), // nedjelja 16. tjedna
+        CreatedAtUtc = nowUtc,
+        UpdatedAtUtc = nowUtc,
+    };
+
+    /// <summary>"Zimski semestar 2026./2027." (počinje od kolovoza do siječnja) ili "Ljetni …" (D29).</summary>
+    private static string SemesterName(DateOnly start)
+    {
+        var winter = start.Month >= 8 || start.Month == 1;
+        var firstYear = start.Month >= 8 ? start.Year : start.Year - 1;
+        return $"{(winter ? "Zimski" : "Ljetni")} semestar {firstYear}./{firstYear + 1}.";
+    }
+
+    private static List<(DemoData.CourseSeed Seed, Course Course)> AddCourses(
+        AppDbContext db, string userId, int semesterId, DemoData.CourseSeed[] seeds, DateTime nowUtc)
+    {
+        var pairs = seeds.Select(seed => (seed, new Course
+        {
+            UserId = userId,
+            SemesterId = semesterId,
+            Name = seed.Name,
+            Abbreviation = seed.Abbreviation,
+            Color = seed.Color,
+            Ects = seed.Ects,
+            FinalGrade = seed.FinalGrade,
+            CreatedAtUtc = nowUtc,
+            UpdatedAtUtc = nowUtc,
+        })).ToList();
+        db.Courses.AddRange(pairs.Select(pair => pair.Item2));
+        return pairs;
+    }
+
+    private static TaskItem NewTask(
+        string userId, DemoData.TaskSeed seed, Dictionary<string, int> courseIds, DateOnly today, DateTime nowUtc)
+    {
+        var dueDate = seed.DueInDays is { } days ? today.AddDays(days) : (DateOnly?)null;
+        return new TaskItem
+        {
+            UserId = userId,
+            CourseId = seed.Course is null ? null : courseIds[seed.Course],
+            Title = seed.Title,
+            Description = seed.Description,
+            Type = seed.Type,
+            Priority = seed.Priority,
+            Status = seed.Status,
+            DueDate = dueDate,
+            DueTime = seed.DueTime is null ? null : TimeOnly.Parse(seed.DueTime),
+            EstimatedMinutes = seed.EstimatedMinutes,
+            // Završeni su završeni oko roka (ili jučer, ako roka nema); ostali nemaju vrijeme završetka (D15).
+            CompletedAtUtc = seed.Status == TaskItemStatus.Completed
+                ? nowUtc.AddDays(Math.Min(seed.DueInDays ?? -1, -1))
+                : null,
+            CreatedAtUtc = nowUtc.AddDays(-30),
+            UpdatedAtUtc = nowUtc,
+            Subtasks = (seed.Subtasks ?? [])
+                .Select((subtask, index) => new Subtask { Title = subtask.Title, IsDone = subtask.Done, Order = index + 1 })
+                .ToList(),
+        };
+    }
+}
