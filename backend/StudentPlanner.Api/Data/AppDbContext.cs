@@ -46,4 +46,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
 
     public DbSet<Subtask> Subtasks => Set<Subtask>();
+
+    public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
 }

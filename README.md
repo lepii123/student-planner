@@ -87,7 +87,7 @@ i mora odgovarati EF Core paketima u projektu. Popis potrebnih postavki je u
 
 ### API testovi (Bruno)
 Ručni testovi API-ja su u [`api-tests/`](api-tests/) (Bruno kolekcija; uključuje valjan i nevaljan
-zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3).
+zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3, i CRUD vlastitih događaja `/events`, D42).
 1. Pokrenuti backend (vidi gore).
 2. Kopirati `api-tests/.env.example` u `api-tests/.env` i upisati e-mail i lozinku računa kojim se
    prijavljuje u aplikaciju. `.env` je u `.gitignore`.

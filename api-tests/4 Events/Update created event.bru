@@ -1,0 +1,31 @@
+meta {
+  name: Update created event
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/events/{{eventId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Posao u kafiću",
+    "category": "work",
+    "startAtUtc": "2031-01-20T21:00:00Z",
+    "endAtUtc": "2031-01-21T01:00:00Z"
+  }
+}
+
+tests {
+  test("200 i nove vrijednosti (preko ponoći)", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().title).to.equal("Posao u kafiću");
+    expect(res.getBody().category).to.equal("work");
+    expect(res.getBody().location).to.equal(null);
+    expect(res.getBody().startAtUtc).to.equal("2031-01-20T21:00:00Z");
+    expect(res.getBody().endAtUtc).to.equal("2031-01-21T01:00:00Z");
+  });
+}

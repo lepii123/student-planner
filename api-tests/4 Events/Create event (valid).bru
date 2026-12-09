@@ -1,0 +1,43 @@
+meta {
+  name: Create event (valid)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/events
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Trening",
+    "category": "sportHealth",
+    "startAtUtc": "2031-01-20T18:00:30+01:00",
+    "endAtUtc": "2031-01-20T19:30:00+01:00",
+    "location": "Dvorana"
+  }
+}
+
+docs {
+  Vremena moraju imati oznaku zone (D42). 18:00 po zagrebačkom zimskom vremenu (+01:00) sprema
+  se kao 17:00 UTC; sekunde se odbacuju.
+}
+
+script:post-response {
+  // ID za sljedeće zahtjeve (dohvat, izmjena, brisanje), da ponovljena pokretanja ne gomilaju događaje.
+  bru.setVar("eventId", res.getBody().id);
+}
+
+tests {
+  test("201 s Location", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getHeader("location")).to.contain("/api/v1/events/");
+  });
+
+  test("vrijeme pretvoreno u UTC, na minutu", function () {
+    expect(res.getBody().startAtUtc).to.equal("2031-01-20T17:00:00Z");
+    expect(res.getBody().endAtUtc).to.equal("2031-01-20T18:30:00Z");
+  });
+}

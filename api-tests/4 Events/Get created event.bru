@@ -1,0 +1,19 @@
+meta {
+  name: Get created event
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/events/{{eventId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 i isti događaj", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().id).to.equal(bru.getVar("eventId"));
+    expect(res.getBody().category).to.equal("sportHealth");
+  });
+}

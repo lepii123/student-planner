@@ -1,0 +1,33 @@
+meta {
+  name: Create event (invalid)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/events
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Trening",
+    "category": "sportHealth",
+    "startAtUtc": "2031-01-20T18:00:00",
+    "endAtUtc": "2031-01-20T17:00:00Z"
+  }
+}
+
+docs {
+  Početak nema oznaku zone (ne zna se je li 18:00 po UTC-u ili po Zagrebu), pa je 400 uz
+  StartAtUtc (D42).
+}
+
+tests {
+  test("400 ProblemDetails uz StartAtUtc", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(res.getBody().errors).to.have.all.keys("StartAtUtc");
+  });
+}

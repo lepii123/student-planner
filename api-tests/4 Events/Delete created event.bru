@@ -1,0 +1,17 @@
+meta {
+  name: Delete created event
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/events/{{eventId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
