@@ -64,6 +64,7 @@ builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<SubtaskService>();
 builder.Services.AddScoped<EventService>();
+builder.Services.AddScoped<CalendarService>();
 builder.Services.AddSingleton<JsonSchemaValidator>(); // sheme iz Schemas/ (PLAN 9.3)
 
 // Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.

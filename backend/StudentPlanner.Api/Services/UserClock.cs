@@ -15,14 +15,20 @@ public sealed class UserClock(AppDbContext db, TimeProvider timeProvider, ILogge
         DateOnly.FromDateTime(await NowAsync(userId));
 
     /// <summary>Lokalni datum i vrijeme korisnika (Kind = Unspecified), npr. za "kasni" (7.2).</summary>
-    public async Task<DateTime> NowAsync(string userId)
+    public async Task<DateTime> NowAsync(string userId) => NowIn(await ZoneAsync(userId));
+
+    /// <summary>Lokalno "sada" u već učitanoj zoni (bez novog upita u bazu).</summary>
+    public DateTime NowIn(TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), zone).DateTime;
+
+    /// <summary>Vremenska zona korisnika, npr. za pretvorbu lokalnog rasporeda u UTC (7.5).</summary>
+    public async Task<TimeZoneInfo> ZoneAsync(string userId)
     {
         var timeZoneId = await db.Users
             .Where(user => user.Id == userId)
             .Select(user => user.TimeZoneId)
             .SingleOrDefaultAsync() ?? DefaultTimeZoneId;
 
-        return TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), FindZone(timeZoneId)).DateTime;
+        return FindZone(timeZoneId);
     }
 
     // Neispravna zona (npr. kad se uvede promjena u Postavkama) ne smije srušiti zahtjev (500):

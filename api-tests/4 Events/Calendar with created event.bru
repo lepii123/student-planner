@@ -1,0 +1,30 @@
+meta {
+  name: Calendar with created event
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/calendar?from=2031-01-20&to=2031-01-21
+  body: none
+  auth: none
+}
+
+docs {
+  Kalendar za lokalni dan 20. 1. 2031. (`to` nije uključen, D43). Vraća sve izvore u jednom
+  obliku: vlastite događaje, rokove i predavanja (PLAN 9.2); Google je do Faze 6 `notConnected`.
+}
+
+tests {
+  test("200 i stvoreni događaj među stavkama", function () {
+    expect(res.getStatus()).to.equal(200);
+    const item = res.getBody().items.find((i) => i.id === "event:" + bru.getVar("eventId"));
+    expect(item.source).to.equal("event");
+    expect(item.start).to.equal("2031-01-20T17:00:00Z");
+    expect(item.editable).to.equal(true);
+  });
+
+  test("Google izvor još nije povezan", function () {
+    expect(res.getBody().sources.google).to.equal("notConnected");
+  });
+}
