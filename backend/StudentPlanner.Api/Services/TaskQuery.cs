@@ -72,4 +72,13 @@ public static class TaskQuery
                 : 3)
             .ThenBy(t => t.CreatedAtUtc)
             .ThenBy(t => t.Id);
+
+    /// <summary>Redak popisa (zadatak, kolegij, broj podzadataka) u jednom SQL upitu; popis i dashboard.</summary>
+    public static IQueryable<TaskMapping.ListRow> ToListRows(this IQueryable<TaskItem> tasks) =>
+        tasks.Select(t => new TaskMapping.ListRow(
+            t,
+            t.Course == null ? null : t.Course.Name,
+            t.Course == null ? null : t.Course.Color,
+            t.Subtasks.Count,
+            t.Subtasks.Count(s => s.IsDone)));
 }

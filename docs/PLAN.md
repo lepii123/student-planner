@@ -423,7 +423,8 @@ povijesti statusa (odluka D15).
 - Kolegij se ne može napraviti bez semestra; prazno stanje na dashboardu vodi korisnika na
   „Napravi prvi semestar“.
 - Kalendar prikazuje predavanja **svakog semestra čija se nastava preklapa s prikazanim rasponom**
-  (D43), a dashboard predavanja trenutnog semestra; termini se ionako generiraju samo između
+  (D43), a dashboard predavanja trenutnog semestra (uzima ih iz kalendara za današnji dan, što je
+  isto jer se semestri ne preklapaju, D45); termini se ionako generiraju samo između
   početka i kraja nastave (7.5), pa u pauzi između semestara nema predavanja.
 - Stranica „Semestri i kolegiji“ prikazuje „Tekući i nadolazeći“ te „Završeni“. Završeni ostaju zbog
   kolegija i ocjena u ukupnom prosjeku.
@@ -601,7 +602,7 @@ vraća sve izvore u jednom formatu (skraćeno; puni popis polja u D43):
 `sources.google`: `ok` · `notConnected` · `needsReconnect` · `unavailable`
 
 **Dashboard**: `GET /dashboard` vraća hitne zadatke, odbrojavanje do ispita, napredak danas,
-tjednu produktivnost, metriku „na vrijeme“, današnji raspored i najnoviju obavijest.
+tjednu produktivnost, metriku „na vrijeme“, današnji raspored i (od Faze 5) najnoviju obavijest (D45).
 
 **Ocjene**: `GET /grades/summary?semesterId=` (prosjek, ECTS ostvaren/upisan, po kolegijima)
 
@@ -1008,14 +1009,14 @@ zapis → `404`) na bazi `studentplanner_test`.
    `EventService`/`EventsController` (`POST /events`, `GET/PUT/DELETE /events/{id}`); tuđi događaj `404`,
    tuđi ili nepostojeći kolegij u tijelu `400` uz `CourseId`; brisanje kolegija ili semestra događaju
    postavlja `CourseId = null`; nema `GET /events` (popis kroz `/calendar`, 4.2); Bruno mapa
-   „4 Events“. Odluka D42.
+   „4 Calendar“. Odluka D42.
 2. `CalendarService`: spajanje izvora (bez Googlea za sada), generiranje termina rasporeda (7.5).
    Unit testovi za generiranje (parni/neparni tjedan, promjena ljetnog/zimskog vremena).
    *Rezultat:* `LectureOccurrences` (datumi termina u tjednima semestra) i `LocalTimeConverter`
    (lokalno → UTC po danu, preskočeni i dvostruki sat), oba s unit testovima; `CalendarItems`
    (zajednički oblik stavke), `CalendarService`/`CalendarController` (`GET /calendar`);
    `UserClock.ZoneAsync`; `sources.google` je do Faze 6 `notConnected`; Bruno zahtjev u mapi
-   „4 Events“. Odluka D43.
+   „4 Calendar“. Odluka D43.
 3. Frontend kalendar: FullCalendar (`daygrid`, `timegrid`, `interaction`), stilovi izvora (6.1),
    klik na prazan termin otvara formu događaja, klik na stavku otvara detalj.
    *Rezultat:* paketi **@fullcalendar/react, core, daygrid, timegrid, interaction 6.1.22**;
@@ -1026,6 +1027,11 @@ zapis → `404`) na bazi `studentplanner_test`.
    (čitljiva boja teksta); Vitest testovi za mapiranje, shemu i pretvorbu vremena; demo događaji
    (`DemoData.Events`). Odluka D44.
 4. `GET /dashboard` prema pravilima 7.2–7.4 + unit testovi pravila.
+   *Rezultat:* `DashboardRules` (ispiti 7.4, „na vrijeme“ i postotak, tjedan po lokalnom danu; unit
+   testovi), `DashboardService`/`DashboardController` (`GET /dashboard`), DTO-i u `Dtos/Dashboard/`;
+   hitni kroz `TaskQuery` (zajednička projekcija `ToListRows`), današnji raspored kroz
+   `CalendarService.ItemsAsync`; integracijski testovi i vlasništvo; Bruno zahtjev „Dashboard“ u
+   mapi „4 Calendar“ (preimenovana iz „4 Events“, jer sadrži događaje, kalendar i dashboard). Odluka D45.
 5. Dashboard prema 6.2 (Recharts za grafove). **Kad je gotov:** screenshot dashboarda dodati
    na javnu početnu stranicu (6.3, točka 4 — izostavljeno u 2.4 jer dashboard tada nije postojao).
 6. Ocjene: `PUT /courses/{id}/grade`, `GET /grades/summary`, stranica Ocjene (7.7).
@@ -1184,6 +1190,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D42 | Vlastiti događaj (4.1): početak i kraj su **trenuci s oznakom zone** (`…Z` ili `…+01:00`; vrijeme bez oznake → `400` uz to polje), spremaju se u UTC-u **na minutu** (sekunde se odbacuju); kraj mora biti poslije početka, događaj traje **najviše 14 dana**, a smije prijeći ponoć (`400` uz `EndAtUtc`); te se provjere rade na vrijednostima **na minutu** (10:00:10–10:00:50 je `400`); godine 2000–2100 **po UTC-u**; nema cjelodnevnih vlastitih događaja (cijeli dan = 00:00–24:00); kolegij kao kod zadataka (tuđi ili nepostojeći → `400` uz `CourseId`); prazan opis ili lokacija → `null`; nema `GET /events` (popis ide kroz `GET /calendar`, 4.2). Ograničenje trajanja vrijedi **samo za događaje**, ne za rokove zadataka (kolokvij na kraju semestra je zadatak s rokom) | Bez oznake zone ne zna se je li 17:00 po UTC-u ili po Zagrebu, a server ne smije pogađati (ista vrsta greške kao D27). Na minutu, kao rokovi (D37): kalendar radi u koracima od 15 min, pa sekunde ne nose informaciju. Događaj dulji od 14 dana gotovo je sigurno krivo upisana godina; vikend-izleti i višednevni događaji stanu. Granica godina hvata krivo upisanu godinu (npr. 2206 umjesto 2026), a time i vrijednosti koje MySQL `DATETIME` ne prima (izvan 1000–9999, npr. `0001-01-01`) |
 | D43 | Kalendar (4.2): `from`/`to` su **lokalni datumi** u zoni korisnika, `to` nije uključen (kao FullCalendar), najviše **62 dana**, `to` ≤ `from` ili dulje → `400` uz `To`, godina `from` izvan 2000–2100 → `400` uz `From`; prikazuju se **predavanja svakog semestra čija se nastava preklapa s rasponom** (ne samo trenutnog; mijenja 7.6); **rokovi**: otvoreni i završeni (polje `status`, frontend završene prikazuje prekriženo), **otkazani i zadaci bez roka ne**; rok bez vremena je cjelodnevna stavka (`start` = `"2026-11-28"`), s vremenom trenutak u UTC-u bez kraja (`end: null`); naslov roka je „naslov — kratica (ili naziv) kolegija“, a predavanja naziv kolegija (vrstu na hrvatskom dodaje frontend iz `kind`, D19); **boje**: rok i predavanje dobivaju boju kolegija (`color`; rok bez kolegija `null`), vlastiti događaj vraća `category`, a paletu kategorija drži frontend (kao paletu kolegija, D35); stavka ima i `sourceId` (id događaja, zadatka ili termina), `kind`/`location` (predavanje), `isOverdue` (rok, 7.2); poredak po **lokalnom danu** početka, unutar dana cjelodnevni ispred onih s vremenom, pa po UTC početku; lokalno vrijeme koje ne postoji (proljetni preskok) pomiče se sat unaprijed, a dvostruko (jesen) uzima prvo pojavljivanje; `sources.google` je do Faze 6 uvijek `notConnected` | Lokalni datumi jer korisnik gleda „tjedan od ponedjeljka“, a ne UTC trenutke; isti oblik kao `dueFrom`/`dueTo` kod zadataka. Listanje unatrag do prošlog semestra inače bi pokazivalo prazan kalendar, a termini se ionako generiraju samo unutar nastave, pa za tekući tjedan nema razlike. Završeni rokovi pokazuju što je obavljeno; otkazani bi bili samo šum. Rok je trenutak, ne trajanje. Boja je stvar prikaza: kategorija je enum, pa paleta ne treba bazu ni API. Google status odmah u odgovoru da se oblik ne mijenja u Fazi 6 |
 | D44 | Kalendar na frontendu (4.3): **FullCalendar 6.1.22** (ne 7.x); zadani prikaz je **tjedan**, uz mjesec; vidljiv je cijeli dan, a prikaz se otvara skrolan na 07:00; **klik**: vlastiti događaj → forma (izmjena i brisanje uz potvrdu), rok → stranica zadatka, predavanje → stranica kolegija; klik ili povlačenje po praznom terminu → novi događaj u tom terminu (cjelodnevni odabir, u mjesecu ili u retku „Cijeli dan“ tjednog prikaza: 09:00–10:00, zadnji dan uključen), gumb „Novi događaj“ → od idućeg punog sata, 1 h; ništa se ne povlači mišem (izmjena samo kroz formu); vrijeme u formi je lokalno (zona preglednika), u koracima od 15 min (D36), a promjena početka pomiče i kraj (trajanje se broji na satu, pa prelazak na ljetno vrijeme ne mijenja kraj); nova stavka je kategorije „Osobno“; **izgled** (6.1): događaj u boji kategorije (paleta od 9 boja u `eventCategories`), predavanje prugasto u boji kolegija s oznakom vrste („— P“), rok sa zastavicom, završeni prekriženi, oznaka „Kasni“ tekstom; boja teksta (bijela ili tamna) bira se prema većem omjeru kontrasta (WCAG); puni opis stavke u `title` i skrivenom tekstu za čitač zaslona (6.5); klikabilne stavke imaju kursor ruke; **povratak**: stranica zadatka ili kolegija otvorena iz kalendara (ili zadatak sa stranice kolegija) ima poveznicu natrag na tu stranicu (`backState` u router stanju), inače na popis; kalendar se tad otvara na tekućem tjednu; demo student dobiva 10 događaja u tekućem i idućem tjednu (D40) | v7 je izašao u listopadu 2026., organiziran je drukčije (jedan paket, `temporal-polyfill`) i ima malo primjera; v6 se i dalje održava, podržava React 19 i ima imena paketa iz plana. Tjedan je ono što student najčešće gleda; noćni događaji i dalje moraju biti vidljivi. Rok i predavanje se ne mijenjaju u kalendaru (7.5, D41), nego na svojoj stranici. Povlačenje mišem bi trebalo zaseban tok spremanja i greške, a forma već postoji. Na žutoj, zelenoj, plavoj i narančastoj boji bijeli tekst ima premali kontrast. Fiksna poveznica „natrag“ vraćala je na popis i kad se došlo iz kalendara; router stanje je dovoljno (bez nove rute ili parametra), a zapamćeni tjedan kalendara bio bi dodatna složenost za malu korist. Demo događaji pokazuju sve izvore zajedno |
+| D45 | Dashboard (4.4): **jedan poziv** `GET /dashboard` vraća `hasSemesters` (prazno stanje „Napravi prvi semestar“), `urgent` (prvih **6** i `totalCount`, isti filtar i poredak kao `GET /tasks?urgent=true`), `exams` (najbliža **3**: otvoreni `Exam`/`Colloquium` s rokom **danas ili kasnije po datumu**, pa današnji ostaje „danas“ i kad mu je vrijeme prošlo; s vremenom prije onih bez vremena istog dana), `today` (rokovi danas bez otkazanih: završeni prema statusu / ukupno), `week` (7 dana pon–ned, završeni po **lokalnom danu** `CompletedAtUtc`, i zadaci bez roka), `onTime` (zadaci s rokom završeni u zadnjih 30 dana; na vrijeme = završen prije nego što je rok prošao po 7.1, u zoni korisnika; postotak **cijeli broj**, `null` bez podataka) i `schedule` (današnje stavke kalendara: predavanja, događaji i rokovi, isti oblik kao `/calendar`). Tekst „za 6 dana“ slaže frontend iz `dueDate` (D39). Najnovija obavijest dodaje se u Fazi 5 | Jedan poziv = jedno učitavanje i jedno stanje greške na početnoj. Isti upit kao popis znači da „Prikaži sve (N)“ pokazuje iste zadatke istim redom. Rok „po datumu“ odgovara tekstu „danas“. Današnji raspored iz `CalendarService` je isti kao u kalendaru (semestri se ne preklapaju, pa je to raspored trenutnog semestra, 7.6), a Google (Faza 6) se tamo pojavi bez promjene dashboarda. Polje obavijesti bez obavijesti bi samo obećavalo podatke koji ne postoje
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

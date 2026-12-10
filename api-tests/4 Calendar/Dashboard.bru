@@ -1,0 +1,37 @@
+meta {
+  name: Dashboard
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/dashboard
+  body: none
+  auth: none
+}
+
+docs {
+  Dashboard prijavljenog korisnika u jednom pozivu (PLAN 6.2, 7.2–7.4, D45): hitni zadaci (do 6
+  i ukupan broj), najbliža 3 ispita, napredak danas, završeno po danima tekućeg tjedna, predano
+  na vrijeme u zadnjih 30 dana i današnji raspored (isti oblik stavki kao `/calendar`).
+}
+
+tests {
+  test("200 i svi dijelovi dashboarda", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.hasSemesters).to.be.a("boolean");
+    expect(body.urgent.items.length).to.be.at.most(6);
+    expect(body.urgent.totalCount).to.be.at.least(body.urgent.items.length);
+    expect(body.exams.length).to.be.at.most(3);
+    expect(body.today.completed).to.be.at.most(body.today.total);
+    expect(body.onTime.onTime).to.be.at.most(body.onTime.completed);
+    expect(body.schedule).to.be.an("array");
+  });
+
+  test("tjedan ima 7 dana od ponedjeljka", function () {
+    const week = res.getBody().week;
+    expect(week.length).to.equal(7);
+    expect(new Date(week[0].date + "T12:00:00Z").getUTCDay()).to.equal(1);
+  });
+}

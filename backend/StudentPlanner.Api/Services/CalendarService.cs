@@ -25,14 +25,23 @@ public sealed class CalendarService(AppDbContext db, UserClock clock)
             return invalid;
         }
 
-        var zone = await clock.ZoneAsync(userId);
+        var items = await ItemsAsync(userId, from, to, await clock.ZoneAsync(userId));
+        return ServiceResult<CalendarResponse>.Ok(new CalendarResponse(
+            items, new CalendarSourcesResponse(GoogleSourceStatus.NotConnected)));
+    }
+
+    /// <summary>
+    /// Stavke svih izvora za već provjeren raspon [from, to), poredane (D43). Koristi je i dashboard
+    /// za današnji raspored, s jednim danom.
+    /// </summary>
+    public async Task<List<CalendarItemResponse>> ItemsAsync(
+        string userId, DateOnly from, DateOnly to, TimeZoneInfo zone)
+    {
         var entries = new List<CalendarItems.Entry>();
         entries.AddRange(await EventItemsAsync(userId, from, to, zone));
         entries.AddRange(await DeadlineItemsAsync(userId, from, to, zone, clock.NowIn(zone)));
         entries.AddRange(await LectureItemsAsync(userId, from, to, zone));
-
-        return ServiceResult<CalendarResponse>.Ok(new CalendarResponse(
-            CalendarItems.InOrder(entries), new CalendarSourcesResponse(GoogleSourceStatus.NotConnected)));
+        return CalendarItems.InOrder(entries);
     }
 
     /// <summary>"to" poslije "from", najviše 62 dana, godine kao kod događaja (D42).</summary>

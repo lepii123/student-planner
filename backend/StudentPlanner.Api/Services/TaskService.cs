@@ -24,12 +24,7 @@ public sealed class TaskService(AppDbContext db, UserClock clock, TimeProvider t
         var rows = await TaskQuery.Order(query.AsNoTracking())
             .Skip((filter.Page - 1) * filter.PageSize)
             .Take(filter.PageSize)
-            .Select(t => new TaskMapping.ListRow(
-                t,
-                t.Course == null ? null : t.Course.Name,
-                t.Course == null ? null : t.Course.Color,
-                t.Subtasks.Count,
-                t.Subtasks.Count(s => s.IsDone)))
+            .ToListRows()
             .ToListAsync();
 
         var items = rows.Select(row => TaskMapping.ToListItem(row, now)).ToList();
