@@ -1,8 +1,10 @@
 using System.Net.Http.Json;
 using StudentPlanner.Api.Data;
+using StudentPlanner.Api.Dtos.Calendar;
 using StudentPlanner.Api.Dtos.Courses;
 using StudentPlanner.Api.Dtos.Semesters;
 using StudentPlanner.Api.Models;
+using StudentPlanner.Api.Services;
 
 namespace StudentPlanner.Tests.Integration;
 
@@ -44,5 +46,13 @@ public sealed class DemoDataSeederTests(TestWebApplicationFactory factory)
         Assert.Contains(tasks.Items, t => t.Status == TaskItemStatus.Completed && t.CompletedAtUtc is not null);
         Assert.Contains(tasks.Items, t => t.CourseId is null);
         Assert.Contains(tasks.Items, t => t.SubtaskCount > 0 && t.SubtasksDone > 0);
+
+        // Događaji tekućeg i idućeg tjedna, svi valjani (kraj poslije početka, D42), vidljivi u kalendaru.
+        var monday = LectureOccurrences.MondayOf(SemesterApi.TodayInZagreb());
+        var calendar = await CalendarApi.GetAsync(
+            client, monday.ToString("yyyy-MM-dd"), monday.AddDays(14).ToString("yyyy-MM-dd"));
+        Assert.Equal(DemoData.Events.Length, calendar.Items.Count(i => i.Source == CalendarSource.Event));
+        Assert.Contains(calendar.Items, i => i.Source == CalendarSource.Lecture);
+        Assert.Contains(calendar.Items, i => i.Source == CalendarSource.Deadline);
     }
 }

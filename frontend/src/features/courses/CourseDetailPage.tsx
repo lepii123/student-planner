@@ -1,6 +1,7 @@
-import { ArrowLeft, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { BackLink } from '@/components/shared/BackLink'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { FormAlert } from '@/components/shared/FormAlert'
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { CourseSchedule } from '@/features/schedule/CourseSchedule'
 import { useSemesters } from '@/features/semesters/useSemesters'
 import { ApiError } from '@/lib/apiClient'
+import { useBackTarget } from '@/lib/backTarget'
 import { parsePositiveInt } from '@/lib/positiveInt'
 import { CourseFormDialog } from './CourseFormDialog'
 import { colorName } from './courseColors'
@@ -22,6 +24,8 @@ export function CourseDetailPage() {
   // /app/courses/abc ili /1.5 nisu ispravan id — zahtjev se ni ne šalje.
   const courseId = parsePositiveInt(useParams().id)
   const navigate = useNavigate()
+  // Natrag odakle se došlo (kalendar, kolegij…), inače na popis.
+  const back = useBackTarget({ to: '/app/semesters', label: 'Semestri i kolegiji' })
   const {
     data: course,
     isPending,
@@ -58,20 +62,14 @@ export function CourseDetailPage() {
   const deleteConfirmed = () => {
     setDeleteError(undefined)
     remove.mutate(course.id, {
-      onSuccess: () => navigate('/app/semesters', { replace: true }),
+      onSuccess: () => navigate(back.to, { replace: true }),
       onError: () => setDeleteError('Brisanje nije uspjelo. Pokušaj ponovno.'),
     })
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        to="/app/semesters"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Semestri i kolegiji
-      </Link>
+      <BackLink {...back} />
 
       <div className="flex items-start justify-between gap-6">
         <div className="flex items-center gap-3">

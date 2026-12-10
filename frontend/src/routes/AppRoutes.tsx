@@ -4,6 +4,7 @@ import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { Roles } from '@/features/auth/roles'
+import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { LandingPage } from '@/features/landing/LandingPage'
@@ -37,7 +38,7 @@ export function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/app" element={<DashboardPage />} />
-            <Route path="/app/calendar" element={<ComingSoonPage title="Kalendar" />} />
+            <Route path="/app/calendar" element={<CalendarPage />} />
             <Route path="/app/semesters" element={<SemestersPage />} />
             <Route path="/app/courses/:id" element={<CourseDetailPage />} />
             <Route path="/app/tasks" element={<TasksPage />} />

@@ -28,6 +28,16 @@ public static class DemoData
         string? Description = null,
         (string Title, bool Done)[]? Subtasks = null);
 
+    public sealed record EventSeed(
+        string Title,
+        EventCategory Category,
+        int Day, // dan od ponedjeljka tekućeg tjedna (0 = ponedjeljak, 7 = idući ponedjeljak)
+        string Start,
+        string End,
+        int EndDay = -1, // za višednevne; -1 = isti dan kao početak
+        string? Course = null, // kratica kolegija tekućeg semestra
+        string? Location = null);
+
     /// <summary>Kolegiji tekućeg semestra, s rasporedom (uključujući parne i neparne tjedne).</summary>
     public static readonly CourseSeed[] CurrentCourses =
     [
@@ -115,5 +125,23 @@ public static class DemoData
             Status: TaskItemStatus.Completed),
         new("Seminar o web sigurnosti", "NWP", TaskType.Seminar, TaskPriority.Low, -5,
             Status: TaskItemStatus.Cancelled, Description: "Otkazano — tema je prebačena u projekt."),
+    ];
+
+    /// <summary>
+    /// Vlastiti događaji (4.3) u tekućem i idućem tjednu, uglavnom navečer i vikendom, da se vide uz
+    /// predavanja; po jedan iz većine kategorija i jedan višednevni.
+    /// </summary>
+    public static readonly EventSeed[] Events =
+    [
+        new("Trening", EventCategory.SportHealth, 0, "19:00", "20:30", Location: "Teretana"),
+        new("Posao u kafiću", EventCategory.Work, 1, "17:00", "21:00", Location: "Caffe bar Centar"),
+        new("Učenje za kolokvij iz BP", EventCategory.Study, 2, "16:00", "18:00", Course: "BP", Location: "Knjižnica"),
+        new("Trening", EventCategory.SportHealth, 3, "19:00", "20:30", Location: "Teretana"),
+        new("Konzultacije — projekt", EventCategory.University, 4, "12:00", "12:30", Course: "NWP", Location: "Kabinet 214"),
+        new("Rođendan — Ana", EventCategory.Social, 5, "20:00", "23:30"),
+        new("Ručak kod bake", EventCategory.Family, 6, "13:00", "15:00"),
+        new("Posao u kafiću", EventCategory.Work, 8, "17:00", "21:00", Location: "Caffe bar Centar"),
+        new("Zubar", EventCategory.Personal, 10, "16:30", "17:00"),
+        new("Vikend na moru", EventCategory.Rest, 12, "09:00", "18:00", EndDay: 13, Location: "Split"),
     ];
 }

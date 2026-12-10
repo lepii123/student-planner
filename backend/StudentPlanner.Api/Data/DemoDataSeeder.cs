@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using StudentPlanner.Api.Configuration;
 using StudentPlanner.Api.Models;
+using StudentPlanner.Api.Services;
 
 namespace StudentPlanner.Api.Data;
 
@@ -58,14 +59,15 @@ public static class DemoDataSeeder
         }
 
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var today = DateOnly.FromDateTime(
-            TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId)).DateTime);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), zone).DateTime);
+        var monday = LectureOccurrences.MondayOf(today);
 
         // Sve ili ništa: ako nešto pukne na pola, idući pokušaj kreće od praznog.
         await using var transaction = await db.Database.BeginTransactionAsync();
 
         // Tekući semestar počinje u ponedjeljak prije 9 tjedana; ostali su 2 tjedna prije/poslije.
-        var currentStart = MondayOf(today).AddDays(-9 * 7);
+        var currentStart = monday.AddDays(-9 * 7);
         var current = NewSemester(userId, currentStart, nowUtc);
         var past = NewSemester(userId, currentStart.AddDays(-(SemesterWeeks + 2) * 7), nowUtc);
         var upcoming = NewSemester(userId, current.EndDate.AddDays(2 * 7 + 1), nowUtc);
@@ -93,14 +95,13 @@ public static class DemoDataSeeder
 
         var courseIds = currentCourses.ToDictionary(pair => pair.Seed.Abbreviation, pair => pair.Course.Id);
         db.TaskItems.AddRange(DemoData.Tasks.Select(seed => NewTask(userId, seed, courseIds, today, nowUtc)));
+        db.CalendarEvents.AddRange(
+            DemoData.Events.Select(seed => NewEvent(userId, seed, courseIds, monday, zone, nowUtc)));
         await db.SaveChangesAsync();
 
         await transaction.CommitAsync();
         return true;
     }
-
-    private static DateOnly MondayOf(DateOnly date) =>
-        date.AddDays(-(((int)date.DayOfWeek + 6) % 7)); // DayOfWeek: nedjelja = 0
 
     private static Semester NewSemester(string userId, DateOnly start, DateTime nowUtc) => new()
     {
@@ -137,6 +138,27 @@ public static class DemoDataSeeder
         })).ToList();
         db.Courses.AddRange(pairs.Select(pair => pair.Item2));
         return pairs;
+    }
+
+    /// <summary>Lokalni dan i vrijeme iz seeda → UTC u zoni demo studenta (kao i raspored, 7.5).</summary>
+    private static CalendarEvent NewEvent(
+        string userId, DemoData.EventSeed seed, Dictionary<string, int> courseIds, DateOnly monday,
+        TimeZoneInfo zone, DateTime nowUtc)
+    {
+        var startDate = monday.AddDays(seed.Day);
+        var endDate = seed.EndDay < 0 ? startDate : monday.AddDays(seed.EndDay);
+        return new CalendarEvent
+        {
+            UserId = userId,
+            CourseId = seed.Course is null ? null : courseIds[seed.Course],
+            Title = seed.Title,
+            Category = seed.Category,
+            StartAtUtc = LocalTimeConverter.ToUtc(startDate, TimeOnly.Parse(seed.Start), zone),
+            EndAtUtc = LocalTimeConverter.ToUtc(endDate, TimeOnly.Parse(seed.End), zone),
+            Location = seed.Location,
+            CreatedAtUtc = nowUtc,
+            UpdatedAtUtc = nowUtc,
+        };
     }
 
     private static TaskItem NewTask(

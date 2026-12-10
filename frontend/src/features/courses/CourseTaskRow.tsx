@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { dueCountdown, formatDue } from '@/features/tasks/taskDue'
 import { OVERDUE_TAG_CLASS, TYPE_LABELS, TYPE_TAG_CLASS } from '@/features/tasks/taskLabels'
 import type { TaskListItem } from '@/features/tasks/tasksApi'
+import { backState } from '@/lib/backTarget'
 import { cn } from '@/lib/utils'
 
 type CourseTaskRowProps = {
@@ -18,6 +19,8 @@ export function CourseTaskRow({ task, today }: CourseTaskRowProps) {
       <div className="flex items-start justify-between gap-3">
         <Link
           to={`/app/tasks/${task.id}`}
+          // Zadatak otvoren sa stranice kolegija vraća se na kolegij, ne na popis zadataka.
+          state={backState(`/app/courses/${task.courseId}`, task.courseName ?? 'Kolegij')}
           className="min-w-0 font-medium break-words hover:underline"
         >
           {task.title}

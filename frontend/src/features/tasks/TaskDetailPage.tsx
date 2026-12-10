@@ -1,6 +1,7 @@
-import { ArrowLeft, Pencil, SearchX, Trash2 } from 'lucide-react'
+import { Pencil, SearchX, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { BackLink } from '@/components/shared/BackLink'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { FormAlert } from '@/components/shared/FormAlert'
@@ -8,6 +9,7 @@ import { MessagePage } from '@/components/shared/MessagePage'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/apiClient'
+import { useBackTarget } from '@/lib/backTarget'
 import { parsePositiveInt } from '@/lib/positiveInt'
 import { cn } from '@/lib/utils'
 import { TaskFormDialog } from './TaskFormDialog'
@@ -23,6 +25,8 @@ import { isOpenStatus } from './taskFilters'
 export function TaskDetailPage() {
   const taskId = parsePositiveInt(useParams().id)
   const navigate = useNavigate()
+  // Natrag odakle se došlo (kalendar, kolegij…), inače na popis.
+  const back = useBackTarget({ to: '/app/tasks', label: 'Zadaci' })
   const taskQuery = useTask(taskId ?? 0, taskId !== undefined)
   const { changeStatus, remove } = useTaskMutations()
   const [editing, setEditing] = useState(false)
@@ -59,20 +63,14 @@ export function TaskDetailPage() {
   const deleteConfirmed = () => {
     setActionError(undefined)
     remove.mutate(task.id, {
-      onSuccess: () => navigate('/app/tasks', { replace: true }),
+      onSuccess: () => navigate(back.to, { replace: true }),
       onError: () => setActionError('Brisanje nije uspjelo. Pokušaj ponovno.'),
     })
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        to="/app/tasks"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Zadaci
-      </Link>
+      <BackLink {...back} />
 
       <div className="flex items-start justify-between gap-6">
         <div className="flex min-w-0 flex-col gap-3">
