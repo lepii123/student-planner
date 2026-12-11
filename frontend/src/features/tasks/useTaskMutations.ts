@@ -9,6 +9,7 @@ import {
   type SaveTaskRequest,
   type TaskStatus,
 } from './tasksApi'
+import { dashboardQueryKey } from '@/features/dashboard/useDashboard'
 import { tasksQueryKey } from './useTasks'
 
 /**
@@ -18,7 +19,12 @@ import { tasksQueryKey } from './useTasks'
  */
 export function useTaskMutations() {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: tasksQueryKey })
+  // Dashboard prikazuje hitne zadatke, ispite i produktivnost, pa se osvježava zajedno sa zadacima.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: tasksQueryKey }),
+      queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
+    ])
   const refreshIfGone = (error: Error) => {
     if (error instanceof ApiError && error.status === 404) {
       void refresh()
@@ -57,6 +63,7 @@ export function useTaskMutations() {
           queryKey: tasksQueryKey,
           predicate: (query) => !isDeletedDetail(query.queryKey),
         })
+        void queryClient.invalidateQueries({ queryKey: dashboardQueryKey })
       },
       onError: refreshIfGone,
     }),

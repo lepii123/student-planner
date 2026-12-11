@@ -4,9 +4,7 @@ import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { Roles } from '@/features/auth/roles'
-import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { SemestersPage } from '@/features/semesters/SemestersPage'
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage'
@@ -15,6 +13,8 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { LandingLayout } from '@/layouts/LandingLayout'
 import { GuestRoute } from './GuestRoute'
+import { LazyRoute } from './LazyRoute'
+import { LazyCalendarPage, LazyDashboardPage } from './lazyPages'
 import { ProtectedRoute } from './ProtectedRoute'
 import { RoleRoute } from './RoleRoute'
 
@@ -37,8 +37,22 @@ export function AppRoutes() {
         {/* Samo za prijavljene */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
-            <Route path="/app" element={<DashboardPage />} />
-            <Route path="/app/calendar" element={<CalendarPage />} />
+            <Route
+              path="/app"
+              element={
+                <LazyRoute>
+                  <LazyDashboardPage />
+                </LazyRoute>
+              }
+            />
+            <Route
+              path="/app/calendar"
+              element={
+                <LazyRoute>
+                  <LazyCalendarPage />
+                </LazyRoute>
+              }
+            />
             <Route path="/app/semesters" element={<SemestersPage />} />
             <Route path="/app/courses/:id" element={<CourseDetailPage />} />
             <Route path="/app/tasks" element={<TasksPage />} />

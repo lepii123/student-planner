@@ -132,8 +132,10 @@ export function TasksPage() {
                   task={task}
                   today={today}
                   busy={busyId === task.id}
-                  onEdit={() => setForm({ open: true, taskId: task.id })}
-                  onDelete={() => setToDelete({ open: true, task })}
+                  actions={{
+                    onEdit: () => setForm({ open: true, taskId: task.id }),
+                    onDelete: () => setToDelete({ open: true, task }),
+                  }}
                   onStatusChange={(status) => {
                     setActionError(undefined)
                     changeStatus.mutate(
