@@ -5,6 +5,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { Roles } from '@/features/auth/roles'
 import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
+import { GradesPage } from '@/features/grades/GradesPage'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { SemestersPage } from '@/features/semesters/SemestersPage'
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage'
@@ -57,7 +58,7 @@ export function AppRoutes() {
             <Route path="/app/courses/:id" element={<CourseDetailPage />} />
             <Route path="/app/tasks" element={<TasksPage />} />
             <Route path="/app/tasks/:id" element={<TaskDetailPage />} />
-            <Route path="/app/grades" element={<ComingSoonPage title="Ocjene" />} />
+            <Route path="/app/grades" element={<GradesPage />} />
             <Route path="/app/announcements" element={<ComingSoonPage title="Obavijesti" />} />
             <Route path="/app/settings" element={<ComingSoonPage title="Postavke" />} />
 

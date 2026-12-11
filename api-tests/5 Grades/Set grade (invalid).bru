@@ -1,0 +1,25 @@
+meta {
+  name: Set grade (invalid)
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/courses/{{gradeCourseId}}/grade
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "finalGrade": 6
+  }
+}
+
+tests {
+  test("400 uz FinalGrade", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(res.getBody().errors).to.have.property("FinalGrade");
+  });
+}

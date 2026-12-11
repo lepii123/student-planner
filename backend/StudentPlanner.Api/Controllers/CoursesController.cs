@@ -4,7 +4,7 @@ using StudentPlanner.Api.Services;
 
 namespace StudentPlanner.Api.Controllers;
 
-/// <summary>Kolegiji prijavljenog korisnika (PLAN 9.2). Ocjena (PUT /courses/{id}/grade) dolazi u Fazi 4.</summary>
+/// <summary>Kolegiji prijavljenog korisnika i njihova konačna ocjena (PLAN 9.2, 7.7).</summary>
 /// <remarks>
 /// Svi endpointi traže prijavu (401). POST/PUT/DELETE dokumentiraju i 400 jer ga vraća provjera
 /// X-Requested-With (9.1). Tuđi kolegij → 404; tuđi semestar u tijelu zahtjeva → 400 uz SemesterId.
@@ -16,6 +16,7 @@ public sealed class CoursesController(CourseService courseService) : ApiControll
     /// <summary>Kolegiji po nazivu; uz ?semesterId= samo kolegiji tog semestra.</summary>
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<CourseResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<ActionResult<IReadOnlyList<CourseResponse>>> GetAll([FromQuery] int? semesterId) =>
         Ok(await courseService.GetAllAsync(UserId, semesterId));
 
@@ -46,6 +47,17 @@ public sealed class CoursesController(CourseService courseService) : ApiControll
     public async Task<ActionResult<CourseResponse>> Update(int id, SaveCourseRequest request)
     {
         var result = await courseService.UpdateAsync(UserId, id, request);
+        return result.Succeeded ? Ok(result.Value) : Failure(result);
+    }
+
+    /// <summary>Konačna ocjena 1–5, ili null = nije ocijenjeno (D47). Izvan 1–5 → 400 uz FinalGrade.</summary>
+    [HttpPut("{id:int}/grade")]
+    [ProducesResponseType<CourseResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<CourseResponse>> SetGrade(int id, SaveGradeRequest request)
+    {
+        var result = await courseService.SetGradeAsync(UserId, id, request);
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
 

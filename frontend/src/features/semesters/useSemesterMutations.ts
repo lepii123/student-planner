@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { coursesQueryKey } from '@/features/courses/useCourses'
+import { gradesQueryKey } from '@/features/grades/useGrades'
 import { tasksQueryKey } from '@/features/tasks/useTasks'
 import {
   createSemester,
@@ -15,7 +16,12 @@ import { semestersQueryKey } from './useSemesters'
  */
 export function useSemesterMutations() {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: semestersQueryKey })
+  // Pregled ocjena prikazuje naziv semestra i njime je grupiran, pa se osvježava uz svaku promjenu.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: semestersQueryKey }),
+      queryClient.invalidateQueries({ queryKey: gradesQueryKey }),
+    ])
   // Brisanje semestra briše i njegove kolegije (D34), pa se osvježavaju i kolegiji te zadaci
   // (njihov CourseId postaje null, D37).
   const refreshWithCourses = () =>

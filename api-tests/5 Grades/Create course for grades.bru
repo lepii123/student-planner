@@ -1,0 +1,32 @@
+meta {
+  name: Create course for grades
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/courses
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Baze podataka",
+    "abbreviation": "BP",
+    "color": "#6C5DD3",
+    "ects": 6,
+    "semesterId": {{gradeSemesterId}}
+  }
+}
+
+script:post-response {
+  bru.setVar("gradeCourseId", res.getBody().id);
+}
+
+tests {
+  test("201 bez ocjene", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().finalGrade).to.equal(null);
+  });
+}

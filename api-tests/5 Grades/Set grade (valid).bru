@@ -1,0 +1,28 @@
+meta {
+  name: Set grade (valid)
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/v1/courses/{{gradeCourseId}}/grade
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "finalGrade": 4
+  }
+}
+
+docs {
+  Konačna ocjena 1–5; `null` briše ocjenu (7.7, D47).
+}
+
+tests {
+  test("200 i kolegij s ocjenom", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().finalGrade).to.equal(4);
+  });
+}

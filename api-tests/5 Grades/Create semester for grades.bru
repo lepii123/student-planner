@@ -1,0 +1,36 @@
+meta {
+  name: Create semester for grades
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/semesters
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Bruno semestar",
+    "startDate": "2040-10-01",
+    "endDate": "2041-01-20"
+  }
+}
+
+docs {
+  Semestar daleko u budućnosti, da se ne preklapa s pravim semestrima računa (7.6). Briše se na
+  kraju mape, zajedno s kolegijem (D34). Ako se izvođenje prekine prije zadnjeg zahtjeva,
+  zaostali „Bruno semestar“ (2040.) treba ručno obrisati u aplikaciji ili ponovno pokrenuti
+  mapu do kraja — inače sljedeće stvaranje istog razdoblja vraća 400 (preklapanje uz StartDate).
+}
+
+script:post-response {
+  bru.setVar("gradeSemesterId", res.getBody().id);
+}
+
+tests {
+  test("201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

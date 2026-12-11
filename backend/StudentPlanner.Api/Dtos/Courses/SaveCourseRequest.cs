@@ -4,7 +4,7 @@ namespace StudentPlanner.Api.Dtos.Courses;
 
 /// <summary>
 /// Tijelo POST /courses i PUT /courses/{id}. SemesterId mora biti semestar istog korisnika
-/// (provjerava servis, 400 uz polje SemesterId). Konačna ocjena se ovdje ne mijenja (Faza 4).
+/// (provjerava servis, 400 uz polje SemesterId). Konačna ocjena se mijenja zasebno (PUT /courses/{id}/grade, D47).
 /// </summary>
 public sealed record SaveCourseRequest(
     [Required, StringLength(100)] string Name,

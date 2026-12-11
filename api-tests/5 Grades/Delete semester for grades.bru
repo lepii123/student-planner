@@ -1,0 +1,21 @@
+meta {
+  name: Delete semester for grades
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/semesters/{{gradeSemesterId}}
+  body: none
+  auth: none
+}
+
+docs {
+  Briše i kolegij (D34), da ponovljena pokretanja ne gomilaju podatke.
+}
+
+tests {
+  test("204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

@@ -8,6 +8,7 @@ import { FormAlert } from '@/components/shared/FormAlert'
 import { MessagePage } from '@/components/shared/MessagePage'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { Button } from '@/components/ui/button'
+import { CourseGradeField } from '@/features/grades/CourseGradeField'
 import { CourseSchedule } from '@/features/schedule/CourseSchedule'
 import { useSemesters } from '@/features/semesters/useSemesters'
 import { ApiError } from '@/lib/apiClient'
@@ -89,6 +90,9 @@ export function CourseDetailPage() {
             <p className="text-sm text-muted-foreground">
               {semester?.name ?? 'Semestar'} · {course.ects} ECTS
             </p>
+            <div className="mt-2">
+              <CourseGradeField course={course} />
+            </div>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">

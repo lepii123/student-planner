@@ -23,7 +23,7 @@ public sealed class Course
     /// <summary>ECTS bodovi, 1–30.</summary>
     public int Ects { get; set; }
 
-    /// <summary>Konačna ocjena 1–5 ili null (nije ocijenjeno). Upisuje se u Fazi 4 (7.7).</summary>
+    /// <summary>Konačna ocjena 1–5 ili null (nije ocijenjeno). Mijenja se kroz PUT /courses/{id}/grade (7.7, D47).</summary>
     public int? FinalGrade { get; set; }
 
     public DateTime CreatedAtUtc { get; set; }

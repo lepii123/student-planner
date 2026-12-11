@@ -68,12 +68,14 @@ public static class DemoData
         ]),
     ];
 
-    /// <summary>Kolegiji prošlog (završenog) semestra; ocjene se koriste u Fazi 4 (7.7).</summary>
+    /// <summary>Kolegiji prošlog (završenog) semestra s ocjenama (7.7): položeni, jedan pao i jedan neocijenjen.</summary>
     public static readonly CourseSeed[] PastCourses =
     [
         new("Programiranje 2", "P2", "#F97316", 7, [], FinalGrade: 4),
         new("Matematika 2", "MAT2", "#EF4444", 7, [], FinalGrade: 3),
         new("Digitalna logika", "DL", "#22C55E", 5, [], FinalGrade: 5),
+        new("Fizika", "FIZ", "#14B8A6", 6, [], FinalGrade: 1),
+        new("Engleski jezik 2", "ENG2", "#EAB308", 2, []),
     ];
 
     /// <summary>Kolegiji nadolazećeg semestra (još bez rasporeda).</summary>

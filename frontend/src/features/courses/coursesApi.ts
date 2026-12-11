@@ -9,7 +9,7 @@ export type Course = {
   /** "#RRGGBB" */
   color: string
   ects: number
-  /** 1–5 ili null; upisuje se u Fazi 4. */
+  /** 1–5 ili null (nije ocijenjen); mijenja se kroz PUT /courses/{id}/grade (D47). */
   finalGrade: number | null
   createdAtUtc: string
   updatedAtUtc: string

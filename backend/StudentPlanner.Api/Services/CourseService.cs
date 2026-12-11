@@ -65,6 +65,24 @@ public sealed class CourseService(AppDbContext db, TimeProvider timeProvider)
         return ServiceResult<CourseResponse>.Ok(ToResponse(course));
     }
 
+    /// <summary>
+    /// Konačna ocjena (7.7, D47): 1–5 ili null (briše ocjenu). Dopuštena za kolegij bilo kojeg
+    /// semestra; ostala polja kolegija se ne mijenjaju.
+    /// </summary>
+    public async Task<ServiceResult<CourseResponse>> SetGradeAsync(string userId, int id, SaveGradeRequest request)
+    {
+        var course = await FindAsync(userId, id);
+        if (course is null)
+        {
+            return ServiceResult<CourseResponse>.NotFound();
+        }
+
+        course.FinalGrade = request.FinalGrade;
+        course.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync();
+        return ServiceResult<CourseResponse>.Ok(ToResponse(course));
+    }
+
     /// <summary>Briše kolegij i njegov raspored (kaskada u bazi). Od 3.4 zadacima postavlja CourseId = null (8.3).</summary>
     public async Task<ServiceResult> DeleteAsync(string userId, int id)
     {
