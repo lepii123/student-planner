@@ -2,6 +2,7 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { useAuthenticatedUser } from '@/features/auth/useAuthenticatedUser'
 import { ExamCountdown } from './ExamCountdown'
+import { LatestAnnouncementBanner } from './LatestAnnouncementBanner'
 import { NoSemesterBanner } from './NoSemesterBanner'
 import { ProductivitySection } from './ProductivitySection'
 import { TodaySchedule } from './TodaySchedule'
@@ -9,9 +10,9 @@ import { UrgentTasksSection } from './UrgentTasksSection'
 import { useDashboard } from './useDashboard'
 
 /**
- * Dashboard (PLAN 6.2, 7.2–7.4, D45, D46): hitni zadaci, odbrojavanje do ispita i produktivnost
- * lijevo, današnji raspored desno. Sve iz jednog poziva GET /dashboard; najnovija obavijest
- * dolazi u Fazi 5.
+ * Dashboard (PLAN 6.2, 7.2–7.4, D45, D46): traka najnovije obavijesti na vrhu, hitni zadaci,
+ * odbrojavanje do ispita i produktivnost lijevo, današnji raspored desno. Sve iz jednog poziva
+ * GET /dashboard (D50).
  */
 export function DashboardPage() {
   const user = useAuthenticatedUser()
@@ -33,6 +34,9 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Bok, {user.displayName}!</h1>
+      {data.latestAnnouncement && (
+        <LatestAnnouncementBanner announcement={data.latestAnnouncement} />
+      )}
       {!data.hasSemesters && <NoSemesterBanner />}
 
       <div className="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-6">

@@ -4,6 +4,8 @@ import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { Roles } from '@/features/auth/roles'
+import { AnnouncementDetailPage } from '@/features/announcements/AnnouncementDetailPage'
+import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
 import { GradesPage } from '@/features/grades/GradesPage'
 import { LandingPage } from '@/features/landing/LandingPage'
@@ -59,7 +61,8 @@ export function AppRoutes() {
             <Route path="/app/tasks" element={<TasksPage />} />
             <Route path="/app/tasks/:id" element={<TaskDetailPage />} />
             <Route path="/app/grades" element={<GradesPage />} />
-            <Route path="/app/announcements" element={<ComingSoonPage title="Obavijesti" />} />
+            <Route path="/app/announcements" element={<AnnouncementsPage />} />
+            <Route path="/app/announcements/:slug" element={<AnnouncementDetailPage />} />
             <Route path="/app/settings" element={<ComingSoonPage title="Postavke" />} />
 
             <Route element={<RoleRoute roles={[Roles.Editor, Roles.Admin]} />}>

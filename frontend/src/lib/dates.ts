@@ -38,3 +38,11 @@ export function addDaysToIsoDate(isoDate: string, days: number): string {
 export function formatDateTime(utcInstant: string): string {
   return format(new Date(utcInstant), 'dd/MM/yyyy HH:mm')
 }
+
+/**
+ * Trenutak s backenda (UTC) → lokalni datum preglednika bez vremena: "05/12/2026" (npr. datum
+ * objave obavijesti). Objava u 00:30 po lokalnom vremenu je već sljedeći dan, kao i u formatDateTime.
+ */
+export function formatInstantDate(utcInstant: string): string {
+  return format(new Date(utcInstant), 'dd/MM/yyyy')
+}

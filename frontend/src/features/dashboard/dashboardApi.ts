@@ -1,3 +1,4 @@
+import type { AnnouncementListItem } from '@/features/announcements/announcementsApi'
 import type { CalendarItem } from '@/features/calendar/calendarApi'
 import type { TaskListItem, TaskType } from '@/features/tasks/tasksApi'
 import { apiGet } from '@/lib/apiClient'
@@ -30,6 +31,8 @@ export type Dashboard = {
   onTime: { completed: number; onTime: number; percent: number | null }
   /** Današnje stavke kalendara, isti oblik kao GET /calendar. */
   schedule: CalendarItem[]
+  /** Najnovija objavljena obavijest (traka, 6.2) ili null (D50). */
+  latestAnnouncement: AnnouncementListItem | null
 }
 
 export function getDashboard(): Promise<Dashboard> {

@@ -4,6 +4,7 @@ import {
   formatDate,
   formatDateRange,
   formatDateTime,
+  formatInstantDate,
   fromIsoDate,
   toIsoDate,
 } from './dates'
@@ -49,5 +50,14 @@ describe('formatDateTime', () => {
     ['2026-12-31T23:30:00Z', '01/01/2027 00:30'], // lokalno je već sljedeći dan (i godina)
   ])('%s → %s', (instant, expected) => {
     expect(formatDateTime(instant)).toBe(expected)
+  })
+})
+
+describe('formatInstantDate', () => {
+  it.each([
+    ['2026-12-05T13:30:00Z', '05/12/2026'],
+    ['2026-12-31T23:30:00Z', '01/01/2027'], // lokalno (Zagreb) je već sljedeći dan
+  ])('%s → %s', (instant, expected) => {
+    expect(formatInstantDate(instant)).toBe(expected)
   })
 })
