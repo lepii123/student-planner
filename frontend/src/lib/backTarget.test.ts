@@ -6,6 +6,8 @@ describe('isAppPath', () => {
     ['/app', true], // dashboard
     ['/app/calendar', true],
     ['/app/courses/3', true],
+    ['/admin/announcements?status=draft', true], // CMS (5.4)
+    ['/administrator', false],
     ['/application', false],
     ['//vanjski.hr/app/', false],
     ['https://vanjski.hr/app/', false],

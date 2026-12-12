@@ -17,7 +17,12 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { LandingLayout } from '@/layouts/LandingLayout'
 import { GuestRoute } from './GuestRoute'
 import { LazyRoute } from './LazyRoute'
-import { LazyCalendarPage, LazyDashboardPage } from './lazyPages'
+import {
+  LazyAdminAnnouncementsPage,
+  LazyAnnouncementEditorPage,
+  LazyCalendarPage,
+  LazyDashboardPage,
+} from './lazyPages'
 import { ProtectedRoute } from './ProtectedRoute'
 import { RoleRoute } from './RoleRoute'
 
@@ -68,7 +73,27 @@ export function AppRoutes() {
             <Route element={<RoleRoute roles={[Roles.Editor, Roles.Admin]} />}>
               <Route
                 path="/admin/announcements"
-                element={<ComingSoonPage title="Uređivanje obavijesti" />}
+                element={
+                  <LazyRoute>
+                    <LazyAdminAnnouncementsPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="/admin/announcements/new"
+                element={
+                  <LazyRoute>
+                    <LazyAnnouncementEditorPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="/admin/announcements/:id"
+                element={
+                  <LazyRoute>
+                    <LazyAnnouncementEditorPage />
+                  </LazyRoute>
+                }
               />
             </Route>
             <Route element={<RoleRoute roles={[Roles.Admin]} />}>

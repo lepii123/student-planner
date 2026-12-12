@@ -2,8 +2,11 @@ import { CircleAlert, CircleCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
+/** Ishod radnje za prikaz u FormAlert (npr. "Obavijest je objavljena" ili greška). */
+export type Notice = { variant: 'error' | 'success'; text: string }
+
 type FormAlertProps = {
-  variant: 'error' | 'success'
+  variant: Notice['variant']
   children: ReactNode
 }
 

@@ -17,7 +17,7 @@ export type BackState = { backTo: string; backLabel: string }
 
 /**
  * Povratak koji je postavila prethodna stranica (backState), inače zadani (npr. popis zadataka).
- * Prihvaća samo adrese unutar aplikacije (dashboard "/app" ili "/app/…"), jer state može biti bilo što.
+ * Prihvaća samo adrese unutar aplikacije ("/app", "/app/…" ili "/admin/…"), jer state može biti bilo što.
  */
 export function useBackTarget(fallback: BackTarget): BackTarget {
   const { state } = useLocation()
@@ -26,7 +26,7 @@ export function useBackTarget(fallback: BackTarget): BackTarget {
   return to !== undefined && isAppPath(to) && label ? { to, label } : fallback
 }
 
-/** "/app" ili "/app/…" (ne "/application", "//vanjski.hr" ni puna adresa). */
+/** "/app", "/app/…" ili "/admin/…" (ne "/application", "//vanjski.hr" ni puna adresa). */
 export function isAppPath(path: string): boolean {
-  return path === '/app' || path.startsWith('/app/')
+  return path === '/app' || path.startsWith('/app/') || path.startsWith('/admin/')
 }

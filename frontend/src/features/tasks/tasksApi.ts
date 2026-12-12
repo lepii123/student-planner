@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/apiClient'
+import type { Paged } from '@/lib/paged'
 
 // Vrijednosti enuma s backenda zapisane jednom: iz njih se izvode tipovi, shema forme i izbornici.
 // Redoslijed je redoslijed prikaza u izbornicima.
@@ -49,8 +50,6 @@ export type Subtask = { id: number; taskId: number; title: string; isDone: boole
 
 /** Detalj zadatka (GET/POST/PUT/PATCH). */
 export type Task = TaskBase & { description: string | null; subtasks: Subtask[] }
-
-export type Paged<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
 
 /** Tijelo za izmjenu (PUT); status se mijenja samo kroz changeTaskStatus (D14). */
 export type SaveTaskRequest = {

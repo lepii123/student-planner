@@ -1,5 +1,5 @@
-import type { Paged } from '@/features/tasks/tasksApi'
 import { apiGet } from '@/lib/apiClient'
+import type { Paged } from '@/lib/paged'
 
 /** Kategorija obavijesti (backend: CategoryResponse, D48). */
 export type AnnouncementCategory = { id: number; name: string; slug: string }
