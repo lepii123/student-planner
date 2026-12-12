@@ -16,7 +16,8 @@ namespace StudentPlanner.Api.Controllers;
 [Authorize(Roles = Roles.EditorOrAdmin)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
-public sealed class AdminAnnouncementsController(AdminAnnouncementService adminService) : ApiControllerBase
+public sealed class AdminAnnouncementsController(
+    AdminAnnouncementService adminService, AnnouncementImageService imageService) : ApiControllerBase
 {
     /// <summary>Svi statusi, zadnje mijenjane prve; ?status= i ?category= filtriraju.</summary>
     [HttpGet]
@@ -93,4 +94,40 @@ public sealed class AdminAnnouncementsController(AdminAnnouncementService adminS
         var result = await adminService.WithdrawAsync(id);
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
+
+    /// <summary>
+    /// Postavlja ili zamjenjuje sliku (multipart/form-data, polje "Image"): JPEG, PNG ili WebP do 2 MB,
+    /// tip po stvarnim bajtovima (D53). Pogrešan tip ili veličina → 400 uz "Image". Zahtjev veći od
+    /// granice forme također daje 400 (okvir prestane čitati formu), ali bez ključa "Image".
+    /// Tijelo koje nije multipart (npr. JSON) → 415 ([Consumes]).
+    /// </summary>
+    [HttpPost("{id:int}/image")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ImageFileRules.MaxBytes + MultipartOverheadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageFileRules.MaxBytes + MultipartOverheadBytes)]
+    [ProducesResponseType<AdminAnnouncementResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status415UnsupportedMediaType, "application/problem+json")]
+    public async Task<ActionResult<AdminAnnouncementResponse>> UploadImage(int id, [FromForm] UploadImageRequest request)
+    {
+        var image = request.Image!; // [Required]: bez datoteke ovdje se ni ne stigne (400)
+        await using var content = image.OpenReadStream();
+        var result = await imageService.SetAsync(id, content, image.Length);
+        return result.Succeeded ? Ok(result.Value) : Failure(result);
+    }
+
+    /// <summary>Uklanja sliku (i datoteku); obavijest bez slike također daje 204.</summary>
+    [HttpDelete("{id:int}/image")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> DeleteImage(int id)
+    {
+        var result = await imageService.RemoveAsync(id);
+        return result.Succeeded ? NoContent() : Failure(result);
+    }
+
+    /// <summary>Rezerva za zaglavlja multiparta (granice, naziv polja): datoteka od točno 2 MB mora proći.</summary>
+    private const long MultipartOverheadBytes = 64 * 1024;
 }

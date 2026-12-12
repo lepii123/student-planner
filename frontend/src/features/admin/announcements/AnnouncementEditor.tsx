@@ -6,6 +6,7 @@ import { backState, type BackTarget } from '@/lib/backTarget'
 import { readStateString } from '@/lib/locationState'
 import type { AdminAnnouncement, AdminCategory } from './adminAnnouncementsApi'
 import { AnnouncementForm } from './AnnouncementForm'
+import { AnnouncementImageField } from './AnnouncementImageField'
 import { statusChangeError } from './announcementErrors'
 import { AnnouncementStatusActions } from './AnnouncementStatusActions'
 import { useAdminAnnouncementMutations } from './useAdminAnnouncementMutations'
@@ -106,6 +107,14 @@ export function AnnouncementEditor({ announcement, categories, back }: Announcem
         <FormAlert variant="error">
           Nema nijedne kategorije. Dodaj je na stranici Uređivanje obavijesti, pa se vrati ovdje.
         </FormAlert>
+      )}
+
+      {announcement ? (
+        <AnnouncementImageField announcement={announcement} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Sliku možeš dodati nakon prvog spremanja obavijesti.
+        </p>
       )}
 
       <AnnouncementForm

@@ -33,15 +33,18 @@ const BASE_URL = '/api/v1'
  * pa preglednik sam šalje kolačić za prijavu (ista adresa).
  */
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // FormData (upload datoteke) ide kakva jest: preglednik sam postavlja Content-Type
+  // multipart/form-data s granicom (boundary), pa ga ovdje ne smijemo zadati.
+  const isForm = body instanceof FormData
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: {
       Accept: 'application/json',
       // CSRF zaštita: backend odbija POST/PUT/PATCH/DELETE bez ovog headera (PLAN 10.1).
       'X-Requested-With': 'XMLHttpRequest',
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
 
   if (!response.ok) {
@@ -75,6 +78,11 @@ export function apiGet<T>(path: string): Promise<T> {
 
 export function apiPost<T>(path: string, body?: unknown): Promise<T> {
   return request<T>('POST', path, body)
+}
+
+/** POST s datotekom (multipart/form-data), npr. slika obavijesti. */
+export function apiPostForm<T>(path: string, form: FormData): Promise<T> {
+  return request<T>('POST', path, form)
 }
 
 export function apiPut<T>(path: string, body: unknown): Promise<T> {

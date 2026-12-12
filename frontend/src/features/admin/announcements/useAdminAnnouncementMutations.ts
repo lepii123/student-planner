@@ -4,8 +4,10 @@ import { dashboardQueryKey } from '@/features/dashboard/useDashboard'
 import {
   createAnnouncement,
   deleteAnnouncement,
+  deleteAnnouncementImage,
   publishAnnouncement,
   updateAnnouncement,
+  uploadAnnouncementImage,
   withdrawAnnouncement,
   type AdminAnnouncement,
   type SaveAnnouncementRequest,
@@ -59,6 +61,21 @@ export function useAdminAnnouncementMutations() {
       mutationFn: publishAnnouncement,
       onSuccess: saveToCache,
       onSettled: refresh,
+    }),
+    uploadImage: useMutation({
+      mutationFn: ({ id, file }: { id: number; file: File }) => uploadAnnouncementImage(id, file),
+      onSuccess: onSaved,
+    }),
+    removeImage: useMutation({
+      mutationFn: deleteAnnouncementImage,
+      onSuccess: (_, id) => {
+        // Uređivanje odmah prikazuje stanje bez slike (kao upload), pa se osvježava ostalo.
+        queryClient.setQueryData<AdminAnnouncement>(
+          [...adminAnnouncementsQueryKey, 'detail', id],
+          (old) => old && { ...old, imageUrl: null },
+        )
+        return refresh()
+      },
     }),
     withdraw: useMutation({
       mutationFn: withdrawAnnouncement,

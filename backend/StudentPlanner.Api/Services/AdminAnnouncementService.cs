@@ -11,7 +11,8 @@ namespace StudentPlanner.Api.Services;
 /// [Authorize(Roles)] na kontroleru; svaki Urednik/Admin uređuje sve obavijesti (autor se samo
 /// prikazuje). Nova obavijest je skica; slug nastaje iz naslova pri stvaranju i više se ne mijenja.
 /// </summary>
-public sealed class AdminAnnouncementService(AppDbContext db, TimeProvider timeProvider)
+public sealed class AdminAnnouncementService(
+    AppDbContext db, AnnouncementImageStorage imageStorage, TimeProvider timeProvider)
 {
     /// <summary>Svi statusi, zadnje mijenjane prve (D50): Urednik obično nastavlja ono na čemu je radio.</summary>
     public async Task<PagedResponse<AdminAnnouncementListItemResponse>> GetPageAsync(AdminAnnouncementFilter filter)
@@ -106,6 +107,7 @@ public sealed class AdminAnnouncementService(AppDbContext db, TimeProvider timeP
 
         db.Announcements.Remove(announcement);
         await db.SaveChangesAsync();
+        imageStorage.Delete(announcement.ImagePath); // tek kad je obavijest stvarno obrisana (D53)
         return ServiceResult.Ok();
     }
 

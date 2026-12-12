@@ -3,9 +3,11 @@ import { ApiError } from '@/lib/apiClient'
 import {
   deleteAnnouncementError,
   deleteCategoryError,
+  removeImageError,
   saveAnnouncementError,
   saveCategoryError,
   statusChangeError,
+  uploadImageError,
 } from './announcementErrors'
 
 const api = (status: number, errors?: Record<string, string[]>) =>
@@ -69,5 +71,22 @@ describe('saveCategoryError', () => {
 
   it('404 → kategorija ne postoji', () => {
     expect(saveCategoryError(api(404)).field).toBeUndefined()
+  })
+})
+
+describe('slika', () => {
+  it('400 (s poljem Image ili bez njega) → nije prihvaćena', () => {
+    expect(uploadImageError(api(400, { Image: ['x'] }))).toContain('JPEG, PNG i WebP')
+    expect(uploadImageError(api(400, { '': ['x'] }))).toContain('JPEG, PNG i WebP')
+  })
+
+  it('404 → obavijest ne postoji', () => {
+    expect(uploadImageError(api(404))).toBe('Obavijest više ne postoji.')
+    expect(removeImageError(api(404))).toBe('Obavijest više ne postoji.')
+  })
+
+  it('ostalo → pokušaj ponovno', () => {
+    expect(uploadImageError(api(500))).toContain('Pokušaj ponovno')
+    expect(removeImageError(new TypeError('Failed to fetch'))).toContain('Pokušaj ponovno')
   })
 })

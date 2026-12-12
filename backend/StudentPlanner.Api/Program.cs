@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Binders;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Scalar.AspNetCore;
 using StudentPlanner.Api.Configuration;
 using StudentPlanner.Api.Data;
@@ -70,6 +71,10 @@ builder.Services.AddScoped<GradeService>();
 builder.Services.AddScoped<AnnouncementCategoryService>();
 builder.Services.AddScoped<AnnouncementService>();
 builder.Services.AddScoped<AdminAnnouncementService>();
+builder.Services.AddScoped<AnnouncementImageService>();
+// Slike obavijesti (D53): mapa iz postavki "Storage", izvan wwwroot.
+builder.Services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);
+builder.Services.AddSingleton<AnnouncementImageStorage>();
 builder.Services.AddSingleton<JsonSchemaValidator>(); // sheme iz Schemas/ (PLAN 9.3)
 
 // Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
@@ -119,6 +124,20 @@ app.UseMiddleware<RequireXRequestedWithMiddleware>();
 app.UseAuthentication(); // čita kolačić -> HttpContext.User
 app.UseAuthorization();  // provjerava [Authorize] / fallback policy
 app.UseRateLimiter();    // [EnableRateLimiting] na login/register -> 429
+
+// Slike obavijesti iz storage/uploads na /uploads (D53). Nakon UseAuthorization, pa vrijedi globalno
+// pravilo "samo prijavljeni" (neprijavljeni 401). nosniff: preglednik vjeruje Content-Typeu (prema
+// nastavku, koji je odredio server po bajtovima) i ne pokušava datoteku protumačiti kao HTML/skriptu.
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<AnnouncementImageStorage>().DirectoryPath),
+    RequestPath = AnnouncementImageStorage.UrlPath,
+    OnPrepareResponse = context =>
+    {
+        context.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Context.Response.Headers.CacheControl = "private, max-age=86400"; // ime se nikad ne ponavlja
+    },
+});
 
 app.MapControllers();
 

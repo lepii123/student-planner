@@ -15,6 +15,30 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
 {
     protected virtual string ConnectionString => TestDatabase.ConnectionString;
 
+    /// <summary>
+    /// Privremena mapa za slike obavijesti: nova za svako pokretanje testova, zajednička svim testnim
+    /// API-jima tog pokretanja. Briše je TestWebApplicationFactory na kraju; ostatke ranijih
+    /// (npr. prekinutih) pokretanja briše ResetTestStorage na početku.
+    /// </summary>
+    protected static readonly string TestStorageUploadsPath = ResetTestStorage();
+
+    private static string ResetTestStorage()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "studentplanner-tests");
+        try
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Npr. datoteku drži drugo pokretanje testova: nova mapa ispod je ionako zasebna.
+        }
+        return Path.Combine(root, $"uploads-{Guid.NewGuid():N}");
+    }
+
     /// <summary>HttpClient kakav šalje naš frontend: s X-Requested-With, bez praćenja preusmjeravanja.</summary>
     public HttpClient CreateApiClient()
     {
@@ -42,6 +66,8 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
             ["ConnectionStrings:Default"] = ConnectionString,
             ["DemoUsers:Enabled"] = "false",                 // testovi sami stvaraju korisnike
             ["RateLimiting:Auth:PermitLimit"] = "100000",    // inače bi testovi udarili u limit
+            // Slike obavijesti u privremenu mapu, ne u storage/uploads razvojnog backenda.
+            ["Storage:UploadsPath"] = TestStorageUploadsPath,
             // Lažne Google postavke: testovi nikad ne koriste prave iz user-secrets i ne zovu Google.
             ["Google:ClientId"] = TestGoogle.ClientId,
             ["Google:ClientSecret"] = "test-client-secret",

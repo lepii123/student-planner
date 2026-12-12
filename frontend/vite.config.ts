@@ -12,9 +12,11 @@ export default defineConfig({
   },
   server: {
     // Preglednik vidi frontend i API na istoj adresi (odluka D4): Vite prosljeđuje /api backendu,
-    // pa kasnije kolačić za prijavu radi bez CORS-a.
+    // pa kasnije kolačić za prijavu radi bez CORS-a. /uploads su slike obavijesti (D53), koje
+    // backend poslužuje samo prijavljenima, pa i one moraju ići s kolačićem na istu adresu.
     proxy: {
       '/api': 'http://localhost:5282',
+      '/uploads': 'http://localhost:5282',
     },
   },
   test: {

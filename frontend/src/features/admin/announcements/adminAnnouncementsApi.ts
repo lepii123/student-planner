@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/apiClient'
+import { apiDelete, apiGet, apiPost, apiPostForm, apiPut } from '@/lib/apiClient'
 import type { Paged } from '@/lib/paged'
 
 /** Status obavijesti (D49); prijelazi su Draft → Published, Published → Withdrawn, Withdrawn → Published. */
@@ -22,6 +22,8 @@ export type AdminAnnouncementListItem = {
 export type AdminAnnouncement = AdminAnnouncementListItem & {
   summary: string
   content: string
+  /** Adresa slike ("/uploads/….png", D53) ili null. */
+  imageUrl: string | null
   categoryId: number
   createdAtUtc: string
 }
@@ -89,6 +91,18 @@ export function publishAnnouncement(id: number): Promise<AdminAnnouncement> {
 /** Objavljena → povučena; inače 409. */
 export function withdrawAnnouncement(id: number): Promise<AdminAnnouncement> {
   return apiPost<AdminAnnouncement>(`${URL}/${id}/withdraw`)
+}
+
+/** Postavlja ili zamjenjuje sliku (polje "Image"); vraća obavijest s novim imageUrl. */
+export function uploadAnnouncementImage(id: number, file: File): Promise<AdminAnnouncement> {
+  const form = new FormData()
+  form.append('Image', file)
+  return apiPostForm<AdminAnnouncement>(`${URL}/${id}/image`, form)
+}
+
+/** Uklanja sliku; obavijest bez slike također daje 204. */
+export function deleteAnnouncementImage(id: number): Promise<void> {
+  return apiDelete(`${URL}/${id}/image`)
 }
 
 export function getAdminCategories(): Promise<AdminCategory[]> {

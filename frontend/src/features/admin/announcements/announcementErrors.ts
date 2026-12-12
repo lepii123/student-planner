@@ -47,6 +47,27 @@ export function deleteAnnouncementError(error: unknown): string | undefined {
   return hasStatus(error, 404) ? undefined : 'Brisanje nije uspjelo. Pokušaj ponovno.'
 }
 
+/**
+ * Upload slike. 400 uz "Image" znači da backend nije prepoznao sliku (npr. preimenovana
+ * datoteka) ili je prevelika; 400 bez njega da je zahtjev bio prevelik i forma nije pročitana.
+ */
+export function uploadImageError(error: unknown): string {
+  if (hasStatus(error, 400)) {
+    return 'Slika nije prihvaćena. Dopušteni su JPEG, PNG i WebP do 2 MB.'
+  }
+  if (hasStatus(error, 404)) {
+    return 'Obavijest više ne postoji.'
+  }
+  return 'Slanje slike nije uspjelo. Pokušaj ponovno.'
+}
+
+/** Uklanjanje slike; 404 znači da obavijest više ne postoji. */
+export function removeImageError(error: unknown): string {
+  return hasStatus(error, 404)
+    ? 'Obavijest više ne postoji.'
+    : 'Uklanjanje slike nije uspjelo. Pokušaj ponovno.'
+}
+
 export function saveCategoryError(error: unknown): FormErrorMessage<'name'> {
   if (hasStatus(error, 400) && error.errors.Name) {
     // Duljinu i slova provjerava forma; ostaje naziv koji već postoji (i bez obzira na kvačice, D48).

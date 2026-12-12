@@ -17,8 +17,11 @@ export type AnnouncementListItem = {
   publishedAtUtc: string
 }
 
-/** Objavljena obavijest sa sadržajem; sadržaj je običan tekst s prelascima redova (D49). */
-export type Announcement = AnnouncementListItem & { content: string }
+/**
+ * Objavljena obavijest sa sadržajem (običan tekst s prelascima redova, D49) i adresom slike
+ * ("/uploads/….png") ili null (D53).
+ */
+export type Announcement = AnnouncementListItem & { content: string; imageUrl: string | null }
 
 /** Upit popisa: slug kategorije (undefined = sve) i stranica. */
 export type AnnouncementQuery = { category?: string; page: number }

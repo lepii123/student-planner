@@ -53,6 +53,14 @@ export function AnnouncementDetailPage() {
         <AnnouncementMeta {...announcement} />
         <p className="text-lg break-words text-muted-foreground">{announcement.summary}</p>
       </header>
+      {/* Ilustracija uz tekst (D53): alt="" jer je sav sadržaj u tekstu. */}
+      {announcement.imageUrl && (
+        <img
+          src={announcement.imageUrl}
+          alt=""
+          className="max-h-[28rem] w-fit max-w-full rounded-xl object-contain"
+        />
+      )}
       <div className="break-words whitespace-pre-wrap">{announcement.content}</div>
     </article>
   )

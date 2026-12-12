@@ -28,5 +28,7 @@ tests {
     expect(body.slug).to.equal(bru.getVar("announcementSlug"));
     expect(body.content).to.be.a("string");
     expect(body.authorName).to.be.a("string");
+    // Slika je opcionalna (D53): adresa "/uploads/…" ili null.
+    expect(body).to.have.property("imageUrl");
   });
 }

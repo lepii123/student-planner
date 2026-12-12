@@ -1,0 +1,29 @@
+meta {
+  name: Upload image as student (403)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/announcements/1/image
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  Image: @file(fixtures/pixel.png)
+}
+
+docs {
+  Slika uz obavijest (PLAN 10.3, D53): multipart/form-data, polje `Image`, samo JPEG/PNG/WebP do
+  2 MB (tip po stvarnim bajtovima). Upload smiju samo Urednik i Admin, pa Student dobiva 403 prije
+  nego što se datoteka uopće pročita. S računom Urednika isti zahtjev vraća 200 i `imageUrl`
+  (`/uploads/….png`), ili 404 ako obavijest 1 ne postoji.
+}
+
+tests {
+  test("403 ProblemDetails", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+  });
+}

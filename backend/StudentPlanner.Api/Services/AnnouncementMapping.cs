@@ -19,8 +19,8 @@ public static class AnnouncementMapping
     /// <summary>Samo za objavljene: one uvijek imaju PublishedAtUtc.</summary>
     public static readonly Expression<Func<Announcement, AnnouncementResponse>> ToResponse =
         a => new AnnouncementResponse(
-            a.Id, a.Title, a.Slug, a.Summary, a.Content, a.Category!.Name, a.Category.Slug,
-            a.Author!.DisplayName, a.PublishedAtUtc!.Value);
+            a.Id, a.Title, a.Slug, a.Summary, a.Content, ImageUrl(a.ImagePath), a.Category!.Name,
+            a.Category.Slug, a.Author!.DisplayName, a.PublishedAtUtc!.Value);
 
     public static readonly Expression<Func<Announcement, AdminAnnouncementListItemResponse>> ToAdminListItem =
         a => new AdminAnnouncementListItemResponse(
@@ -29,6 +29,13 @@ public static class AnnouncementMapping
 
     public static readonly Expression<Func<Announcement, AdminAnnouncementResponse>> ToAdminResponse =
         a => new AdminAnnouncementResponse(
-            a.Id, a.Title, a.Slug, a.Summary, a.Content, a.CategoryId, a.Category!.Name, a.Author!.DisplayName,
-            a.Status, a.PublishedAtUtc, a.CreatedAtUtc, a.UpdatedAtUtc);
+            a.Id, a.Title, a.Slug, a.Summary, a.Content, ImageUrl(a.ImagePath), a.CategoryId, a.Category!.Name,
+            a.Author!.DisplayName, a.Status, a.PublishedAtUtc, a.CreatedAtUtc, a.UpdatedAtUtc);
+
+    /// <summary>
+    /// Ime datoteke → adresa slike (D53). Poziva se u zadnjem Selectu, pa ga EF izvrši u memoriji
+    /// nad pročitanim stupcem ImagePath (ne treba ga prevesti u SQL).
+    /// </summary>
+    private static string? ImageUrl(string? fileName) =>
+        fileName is null ? null : $"{AnnouncementImageStorage.UrlPath}/{fileName}";
 }
