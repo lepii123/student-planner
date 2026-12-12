@@ -48,4 +48,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Subtask> Subtasks => Set<Subtask>();
 
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+
+    public DbSet<AnnouncementCategory> AnnouncementCategories => Set<AnnouncementCategory>();
+
+    public DbSet<Announcement> Announcements => Set<Announcement>();
 }

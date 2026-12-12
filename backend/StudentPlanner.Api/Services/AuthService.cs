@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
 using StudentPlanner.Api.Data;
 using StudentPlanner.Api.Dtos.Auth;
 using StudentPlanner.Api.Models;
@@ -18,9 +17,6 @@ public sealed class AuthService(
     SignInManager<AppUser> signInManager,
     TimeProvider timeProvider)
 {
-    // MySQL greška 1062 = ER_DUP_ENTRY (povreda jedinstvenog indeksa).
-    private const int DuplicateKeyError = 1062;
-
     /// <summary>Novi korisnik dobiva ulogu Student. Ne prijavljuje ga automatski.</summary>
     public async Task<RegisterResult> RegisterAsync(RegisterRequest request)
     {
@@ -47,7 +43,7 @@ public sealed class AuthService(
         {
             created = await userManager.CreateAsync(user, request.Password);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is MySqlException { Number: DuplicateKeyError })
+        catch (DbUpdateException ex) when (MySqlErrors.IsDuplicateKey(ex))
         {
             // Dva istovremena zahtjeva s istim e-mailom: oba prođu provjeru gore, a drugi INSERT
             // odbije jedinstveni indeks na korisničkom imenu (= e-mail) u bazi.

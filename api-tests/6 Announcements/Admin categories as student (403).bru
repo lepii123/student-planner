@@ -1,0 +1,24 @@
+meta {
+  name: Admin categories as student (403)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/announcement-categories
+  body: none
+  auth: none
+}
+
+docs {
+  CMS kategorija smiju samo Urednik i Admin (10.2). Bruno je prijavljen kao Student, pa očekuje
+  403 ProblemDetails, a ne preusmjeravanje (10.4). S računom Urednika ili Admina API vraća 200,
+  pa ovaj test tada pada — zato račun u `.env` mora biti Student (README).
+}
+
+tests {
+  test("403 ProblemDetails", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+  });
+}

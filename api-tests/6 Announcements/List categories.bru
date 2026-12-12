@@ -1,0 +1,24 @@
+meta {
+  name: List categories
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/announcement-categories
+  body: none
+  auth: none
+}
+
+docs {
+  Kategorije obavijesti za filtar na popisu (svi prijavljeni). Tri početne dolaze kroz migraciju
+  (8.1); slug se ne mijenja kad se kategorija preimenuje (D48).
+}
+
+tests {
+  test("200 i početne kategorije", function () {
+    expect(res.getStatus()).to.equal(200);
+    const slugs = res.getBody().map((category) => category.slug);
+    expect(slugs).to.include.members(["obavijesti", "savjeti-za-ucenje", "rokovi-i-upisi"]);
+  });
+}

@@ -90,7 +90,8 @@ Ručni testovi API-ja su u [`api-tests/`](api-tests/) (Bruno kolekcija; uključu
 zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3, i CRUD vlastitih događaja `/events`, D42).
 1. Pokrenuti backend (vidi gore).
 2. Kopirati `api-tests/.env.example` u `api-tests/.env` i upisati e-mail i lozinku računa kojim se
-   prijavljuje u aplikaciju. `.env` je u `.gitignore`.
+   prijavljuje u aplikaciju. `.env` je u `.gitignore`. Račun mora imati ulogu **Student** (obična
+   registracija): zahtjev „Admin categories as student (403)“ provjerava da Student ne smije u CMS.
 3. U [Brunu](https://www.usebruno.com) (*Open Collection* → mapa `api-tests`) odabrati okruženje
    `Local` i pokrenuti kolekciju (*Run*), ili iz terminala:
    ```powershell
