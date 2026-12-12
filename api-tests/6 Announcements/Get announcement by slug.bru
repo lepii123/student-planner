@@ -1,0 +1,32 @@
+meta {
+  name: Get announcement by slug
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/announcements/{{announcementSlug}}
+  body: none
+  auth: none
+}
+
+docs {
+  Detalj prve obavijesti iz „List announcements“, sa sadržajem (običan tekst, D49). Ako objavljenih
+  obavijesti nema (npr. bez demo podataka), zahtjev se preskače.
+}
+
+script:pre-request {
+  if (!bru.getVar("announcementSlug")) {
+    bru.runner.skipRequest();
+  }
+}
+
+tests {
+  test("200 i ista obavijest sa sadržajem", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.slug).to.equal(bru.getVar("announcementSlug"));
+    expect(body.content).to.be.a("string");
+    expect(body.authorName).to.be.a("string");
+  });
+}

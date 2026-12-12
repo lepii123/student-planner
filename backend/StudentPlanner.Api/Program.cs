@@ -68,6 +68,8 @@ builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<GradeService>();
 builder.Services.AddScoped<AnnouncementCategoryService>();
+builder.Services.AddScoped<AnnouncementService>();
+builder.Services.AddScoped<AdminAnnouncementService>();
 builder.Services.AddSingleton<JsonSchemaValidator>(); // sheme iz Schemas/ (PLAN 9.3)
 
 // Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
@@ -124,5 +126,7 @@ app.MapControllers();
 await DemoUserSeeder.TrySeedAsync(app.Services);
 // Demo podaci za demo studenta (semestri, kolegiji, raspored, zadaci), samo ako ih još nema (D40).
 await DemoDataSeeder.TrySeedAsync(app.Services);
+// Demo obavijesti demo Urednika, samo ako ih još nema (D50).
+await DemoAnnouncementSeeder.TrySeedAsync(app.Services);
 
 app.Run();

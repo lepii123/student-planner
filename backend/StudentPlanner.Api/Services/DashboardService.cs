@@ -8,9 +8,12 @@ namespace StudentPlanner.Api.Services;
 
 /// <summary>
 /// Dashboard prijavljenog korisnika (PLAN 6.2, 7.2–7.4, 9.2, D45). Svaki upit kreće od korisnikovih
-/// zadataka (UserId), pa tuđi podaci nikad ne ulaze u brojke. Sve „danas“ je u zoni korisnika.
+/// zadataka (UserId), pa tuđi podaci nikad ne ulaze u brojke (obavijest je zajednička svima).
+/// Sve „danas“ je u zoni korisnika.
 /// </summary>
-public sealed class DashboardService(AppDbContext db, UserClock clock, CalendarService calendar, TimeProvider timeProvider)
+public sealed class DashboardService(
+    AppDbContext db, UserClock clock, CalendarService calendar, AnnouncementService announcements,
+    TimeProvider timeProvider)
 {
     public async Task<DashboardResponse> GetAsync(string userId)
     {
@@ -27,7 +30,8 @@ public sealed class DashboardService(AppDbContext db, UserClock clock, CalendarS
             await TodayAsync(tasks, today),
             await WeekAsync(tasks, today, zone),
             await OnTimeAsync(tasks, zone),
-            await calendar.ItemsAsync(userId, today, today.AddDays(1), zone));
+            await calendar.ItemsAsync(userId, today, today.AddDays(1), zone),
+            await announcements.GetLatestAsync());
     }
 
     /// <summary>Isti filtar i poredak kao GET /tasks?urgent=true, pa „Prikaži sve (N)“ nastavlja isti popis.</summary>

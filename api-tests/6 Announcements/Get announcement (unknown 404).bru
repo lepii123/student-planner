@@ -1,0 +1,22 @@
+meta {
+  name: Get announcement (unknown 404)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/announcements/ne-postoji-bruno
+  body: none
+  auth: none
+}
+
+docs {
+  Obavijest se čita po slugu. Nepostojeća, skica i povučena daju isti odgovor 404, kao tuđi zapis.
+}
+
+tests {
+  test("404 ProblemDetails", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+  });
+}

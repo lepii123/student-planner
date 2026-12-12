@@ -71,6 +71,14 @@ brišu s njim) i ponovno pokreni backend, koji ga stvori iznova:
 DELETE FROM AspNetUsers WHERE Email = 'student@studentplanner.hr';
 ```
 
+Demo urednik dobije **primjere obavijesti** (tri objavljene i jednu skicu), ali samo ako još nema
+nijednu. Za svježe primjere obriši njegove obavijesti (korisnika se ne može obrisati dok ima
+obavijesti) i ponovno pokreni backend:
+```sql
+DELETE FROM Announcements
+WHERE AuthorId = (SELECT Id FROM AspNetUsers WHERE Email = 'urednik@studentplanner.hr');
+```
+
 ### Testovi
 ```powershell
 cd backend/StudentPlanner.Tests

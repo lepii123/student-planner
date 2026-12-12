@@ -30,8 +30,8 @@ public static class AnnouncementCategoryApi
         (await client.GetFromJsonAsync<List<AdminCategoryResponse>>(AdminUrl))!;
 
     /// <summary>
-    /// Obavijest u kategoriji, upisana izravno u bazu (endpointi za obavijesti dolaze u 5.2).
-    /// Autor je novi Urednik.
+    /// Obavijest u kategoriji, upisana izravno u bazu (bez API-ja), pa testovi kategorija ne ovise
+    /// o CMS-u obavijesti (AnnouncementApi). Autor je novi Urednik.
     /// </summary>
     public static async Task AddAnnouncementAsync(IServiceProvider services, int categoryId)
     {

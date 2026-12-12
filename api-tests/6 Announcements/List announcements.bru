@@ -1,0 +1,35 @@
+meta {
+  name: List announcements
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/announcements?page=1&pageSize=5
+  body: none
+  auth: none
+}
+
+docs {
+  Objavljene obavijesti, najnovije prve (9.2, D49), sa straničenjem (9.1). `?category=slug`
+  filtrira po kategoriji; nepostojeća kategorija daje praznu stranicu (D50). Skice i povučene
+  obavijesti se nikad ne vide.
+}
+
+script:post-response {
+  // Slug prve objavljene obavijesti za idući zahtjev (prazno ako ih nema).
+  const first = res.getBody().items?.[0];
+  bru.setVar("announcementSlug", first ? first.slug : "");
+}
+
+tests {
+  test("200 i oblik stranice", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.items).to.be.an("array");
+    expect(body.items.length).to.be.at.most(5);
+    expect(body.page).to.equal(1);
+    expect(body.pageSize).to.equal(5);
+    expect(body.totalCount).to.be.at.least(body.items.length);
+  });
+}

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using StudentPlanner.Api.Data.Configurations;
 
 namespace StudentPlanner.Api.Dtos.Announcements;
 
@@ -8,4 +9,4 @@ namespace StudentPlanner.Api.Dtos.Announcements;
 /// napraviti slug provjerava servis nad nazivom bez razmaka na rubovima (400 uz Name).
 /// </summary>
 public sealed record SaveCategoryRequest(
-    [Required, StringLength(50)] string Name);
+    [Required, StringLength(AnnouncementCategoryConfiguration.NameMaxLength)] string Name);

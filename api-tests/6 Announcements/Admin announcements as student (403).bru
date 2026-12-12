@@ -1,0 +1,24 @@
+meta {
+  name: Admin announcements as student (403)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/announcements
+  body: none
+  auth: none
+}
+
+docs {
+  CMS obavijesti smiju samo Urednik i Admin (10.2). Bruno je prijavljen kao Student, pa očekuje
+  403 ProblemDetails. S računom Urednika ili Admina API vraća 200, pa ovaj test tada pada — zato
+  račun u `.env` mora biti Student (README).
+}
+
+tests {
+  test("403 ProblemDetails", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+  });
+}
