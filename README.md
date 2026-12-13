@@ -99,7 +99,8 @@ zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3, i CRUD vlastitih događaja `/eve
 1. Pokrenuti backend (vidi gore).
 2. Kopirati `api-tests/.env.example` u `api-tests/.env` i upisati e-mail i lozinku računa kojim se
    prijavljuje u aplikaciju. `.env` je u `.gitignore`. Račun mora imati ulogu **Student** (obična
-   registracija): zahtjev „Admin categories as student (403)“ provjerava da Student ne smije u CMS.
+   registracija): zahtjevi „… as student (403)“ provjeravaju da Student ne smije u CMS ni u
+   upravljanje korisnicima.
 3. U [Brunu](https://www.usebruno.com) (*Open Collection* → mapa `api-tests`) odabrati okruženje
    `Local` i pokrenuti kolekciju (*Run*), ili iz terminala:
    ```powershell

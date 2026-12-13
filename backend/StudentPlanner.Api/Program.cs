@@ -72,6 +72,7 @@ builder.Services.AddScoped<AnnouncementCategoryService>();
 builder.Services.AddScoped<AnnouncementService>();
 builder.Services.AddScoped<AdminAnnouncementService>();
 builder.Services.AddScoped<AnnouncementImageService>();
+builder.Services.AddScoped<UserAdminService>();
 // Slike obavijesti (D53): mapa iz postavki "Storage", izvan wwwroot.
 builder.Services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);
 builder.Services.AddSingleton<AnnouncementImageStorage>();

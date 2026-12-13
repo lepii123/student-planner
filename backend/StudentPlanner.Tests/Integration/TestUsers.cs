@@ -17,12 +17,12 @@ public static class TestUsers
     public static string NewEmail() => $"{Guid.NewGuid():N}@test.hr";
 
     /// <summary>Stvara korisnika s ulogom izravno u bazi (bez API-ja) i vraća njegov e-mail.</summary>
-    public static async Task<string> CreateAsync(IServiceProvider services, string role)
+    public static async Task<string> CreateAsync(IServiceProvider services, string role, string? displayName = null)
     {
         var email = NewEmail();
         await WithUserManagerAsync(services, async userManager =>
         {
-            var user = new AppUser { UserName = email, Email = email, DisplayName = "Test " + role };
+            var user = new AppUser { UserName = email, Email = email, DisplayName = displayName ?? "Test " + role };
             EnsureSucceeded(await userManager.CreateAsync(user, Password));
             EnsureSucceeded(await userManager.AddToRoleAsync(user, role));
         });
@@ -38,6 +38,18 @@ public static class TestUsers
                 ?? throw new InvalidOperationException($"User {email} not found.");
             await change(userManager, user);
         });
+
+    /// <summary>Id korisnika s danim e-mailom (izravno iz baze).</summary>
+    public static async Task<string> IdOfAsync(IServiceProvider services, string email)
+    {
+        var id = "";
+        await ChangeAsync(services, email, (_, user) =>
+        {
+            id = user.Id;
+            return Task.CompletedTask;
+        });
+        return id;
+    }
 
     public static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password = Password) =>
         client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));

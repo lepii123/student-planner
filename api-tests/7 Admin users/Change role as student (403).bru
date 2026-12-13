@@ -1,0 +1,31 @@
+meta {
+  name: Change role as student (403)
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/admin/users/ne-postoji/role
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "role": "Admin"
+  }
+}
+
+docs {
+  Promjena uloge (`Student`, `Urednik` ili `Admin`) i aktivnosti (`PATCH …/active` s
+  `{ "isActive": false }`) smije samo Admin. Student ne može sam sebi dati ulogu Admin: 403 prije
+  nego što se uopće traži korisnik. Admin ne može mijenjati sebe ni ukloniti zadnjeg aktivnog
+  Admina (409); promjena odjavljuje korisnika unutar minute (security stamp, 10.2).
+}
+
+tests {
+  test("403 ProblemDetails", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+  });
+}

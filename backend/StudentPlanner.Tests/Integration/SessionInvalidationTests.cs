@@ -32,7 +32,7 @@ public sealed class SessionInvalidationTests(
         var (client, email) = await LoggedInClientAsync(Roles.Student);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/auth/me")).StatusCode);
 
-        // Ovako će deaktivaciju raditi admin (Faza 5): IsActive = false + novi security stamp.
+        // Izravno u bazi: IsActive = false + novi security stamp. Isto kroz API pokriva AdminApi_Deactivation_LogsUserOut.
         await TestUsers.ChangeAsync(factory.Services, email, async (userManager, user) =>
         {
             user.IsActive = false;
@@ -69,6 +69,33 @@ public sealed class SessionInvalidationTests(
 
         Assert.Equal(HttpStatusCode.OK, adminResponse.StatusCode);
         Assert.Equal(Roles.Admin, me?.Role);
+    }
+
+    [Fact]
+    public async Task AdminApi_RoleChange_LogsUserOut_NewLoginHasNewRole()
+    {
+        var (admin, _) = await AdminUserApi.LoggedInAdminAsync(factory);
+        var (client, email) = await LoggedInClientAsync(Roles.Student);
+        var id = await TestUsers.IdOfAsync(factory.Services, email);
+
+        (await AdminUserApi.ChangeRoleAsync(admin, id, Roles.Editor)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/auth/me")).StatusCode);
+        (await TestUsers.LoginAsync(client, email)).EnsureSuccessStatusCode();
+        Assert.Equal(Roles.Editor, (await client.GetFromJsonAsync<MeResponse>("/api/v1/auth/me"))?.Role);
+    }
+
+    [Fact]
+    public async Task AdminApi_Deactivation_LogsUserOut()
+    {
+        var (admin, _) = await AdminUserApi.LoggedInAdminAsync(factory);
+        var (client, email) = await LoggedInClientAsync(Roles.Editor);
+        var id = await TestUsers.IdOfAsync(factory.Services, email);
+
+        (await AdminUserApi.ChangeActiveAsync(admin, id, false)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await TestUsers.LoginAsync(client, email)).StatusCode);
     }
 
     private async Task<(HttpClient Client, string Email)> LoggedInClientAsync(string role)
