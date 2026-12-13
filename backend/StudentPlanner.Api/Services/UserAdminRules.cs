@@ -11,6 +11,8 @@ public static class UserAdminRules
 {
     public static readonly IReadOnlyList<string> AllRoles = [Roles.Student, Roles.Editor, Roles.Admin];
 
+    // Frontend (features/admin/users/userErrors.ts) po ovim tekstovima bira hrvatsku poruku za 409;
+    // ako se promijene, tamo ih treba uskladiti (inače sučelje prikaže općenitu poruku za oba pravila).
     public const string SelfRoleChange = "You cannot change your own role.";
     public const string SelfDeactivation = "You cannot deactivate yourself.";
     public const string LastActiveAdmin = "There must always be at least one active admin.";

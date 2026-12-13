@@ -19,6 +19,7 @@ import { GuestRoute } from './GuestRoute'
 import { LazyRoute } from './LazyRoute'
 import {
   LazyAdminAnnouncementsPage,
+  LazyAdminUsersPage,
   LazyAnnouncementEditorPage,
   LazyCalendarPage,
   LazyDashboardPage,
@@ -97,7 +98,14 @@ export function AppRoutes() {
               />
             </Route>
             <Route element={<RoleRoute roles={[Roles.Admin]} />}>
-              <Route path="/admin/users" element={<ComingSoonPage title="Korisnici" />} />
+              <Route
+                path="/admin/users"
+                element={
+                  <LazyRoute>
+                    <LazyAdminUsersPage />
+                  </LazyRoute>
+                }
+              />
             </Route>
           </Route>
         </Route>

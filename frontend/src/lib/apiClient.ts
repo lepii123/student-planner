@@ -14,6 +14,11 @@ export type ProblemDetails = {
 export class ApiError extends Error {
   readonly status: number
   readonly errors: Record<string, string[]>
+  /**
+   * Engleski detail s backenda (npr. razlog 409). Ne prikazuje se korisniku; služi samo da sučelje
+   * razlikuje dva sukoba istog statusa i za njih odabere hrvatsku poruku (D19).
+   */
+  readonly detail: string | undefined
   /** Sekunde iz headera Retry-After (429), ili null. */
   readonly retryAfterSeconds: number | null
 
@@ -22,6 +27,7 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
     this.errors = problem?.errors ?? {}
+    this.detail = problem?.detail
     this.retryAfterSeconds = retryAfterSeconds
   }
 }
