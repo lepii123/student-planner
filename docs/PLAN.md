@@ -629,7 +629,9 @@ samo prijavljenima; D53)
 aktivnog Admina `409` (D54)
 
 **Google**: `GET /integrations/google` (status), `GET /integrations/google/connect`,
-`GET /integrations/google/callback`, `DELETE /integrations/google`
+`GET /integrations/google/callback`, `DELETE /integrations/google`. `connect` i `callback` su navigacija
+preglednika: ne vraćaju JSON, nego preusmjeravaju na Google, odnosno na `/app/settings?google=`
+`connected` · `denied` · `error` · `unavailable` (D56)
 
 **Sistem**: `GET /health` (javno), `GET /schemas/create-task` (JSON Schema, za demonstraciju)
 
@@ -669,8 +671,8 @@ prije obrade; greške se vraćaju kao ProblemDetails `400`. Shema je dostupna i 
   njemu piše „pokušaj za 5 minuta“ ili „pokušaj za 1 minutu“ (D25).
 - Zahtjev koji mijenja podatke bez `X-Requested-With: XMLHttpRequest` dobiva `400` (D25).
   Svjesna iznimka: Google OAuth callback je `GET` (povratak s Googlea je obično preusmjeravanje
-  i ne može nositi header), a štiti ga jednokratni OAuth `state` (10.3). U Fazi 6 taj callback
-  sprema vezu u bazu — i dalje samo uz ispravan `state`.
+  i ne može nositi header), a štiti ga jednokratni OAuth `state` (10.3) vezan uz prijavljenog
+  korisnika (D56). Callback sprema vezu u bazu samo uz ispravan `state`.
 - Lozinka: najmanje 8 znakova, barem jedno slovo i broj.
 - E-mail pri registraciji: samo engleska slova, brojke i `. _ - + @` (bez č/ć/š/ž i razmaka, D24).
 - Prijava je trajna: kolačić vrijedi 14 dana i produljuje se uz korištenje (sliding expiration).
@@ -757,8 +759,9 @@ je dovoljno; javna objava traži Googleovu provjeru aplikacije (izvan opsega).
 ### 11.4 Tok
 
 1. Postavke → „Poveži Google Calendar“ → `GET /integrations/google/connect`.
-2. Backend generira `state`, sprema ga (kolačić/sesija) i preusmjerava na Google.
-3. Callback provjerava `state`, mijenja kod za tokene i sprema **enkriptiran refresh token**.
+2. Backend generira `state`, sprema ga u zaštićeni kolačić vezan uz korisnika (D56) i preusmjerava na Google.
+3. Callback provjerava `state` i danu dozvolu, mijenja kod za tokene, sprema **enkriptiran refresh token**
+   i vraća na Postavke s ishodom (D56).
 4. Kalendar od tada uključuje Google izvor u `GET /calendar`.
 5. „Odspoji“ briše vezu i opoziva token kod Googlea.
 
@@ -949,7 +952,7 @@ Faza se radi u pet featurea, svaki sa svojim testovima i commitom (12.1):
    `GET /integrations/google/callback` (state provjeren u konstantnom vremenu i vrijedi jednom)
    vraća 5 nadolazećih događaja iz primarnog kalendara. Token se u PoC-u ne sprema; adrese su već
    konačne (9.2), pa u Fazi 6 `GoogleCalendarPocController`/`Service` zamjenjuje prava integracija
-   (enkriptirani refresh token, status veze, odspajanje, prikaz u kalendaru).
+   (enkriptirani refresh token, status veze, odspajanje, prikaz u kalendaru). PoC je uklonjen u 6.1.
 
 **Gotovo kada:** početna stranica je gotova, korisnik se registrira, prijavi i odjavi,
 zaštićene rute su zaštićene, a Google OAuth je dokazano izvediv (ili je odlučeno ići na plan B).
@@ -1139,21 +1142,30 @@ Admin promijeni ulogu i deaktivira korisnika, a promjena djeluje odmah.
 
 ### Faza 6 — Google Calendar
 
-1. Pretvoriti PoC u pravi kod u `Integrations/GoogleCalendar/` (11.4). Iz reviewa PoC-a (2.5):
-   - zadržati `prompt=consent` (PoC ga već ima) i provjeriti da `token.RefreshToken` nije `null`
-     prije spremanja; ako zatreba, staru PoC dozvolu ukloniti na myaccount.google.com/permissions;
-   - provjeriti `token.Scope`: ako je korisnik na Googleovu ekranu odznačio kalendar, vratiti
-     „dozvola nije dana“ (`400`), a ne „Google nedostupan“ (`502`);
-   - vezati `state` uz prijavljenog korisnika (npr. `IDataProtector` nad `userId:state`), da odjava
-     pa prijava drugog korisnika usred povezivanja ne spoji Google račun krivom korisniku;
-   - `GoogleAuthorizationCodeFlow` je thread-safe: jedan za aplikaciju (singleton), ne po zahtjevu;
-   - timeout prema Googleu 5 s (11.5).
-2. Uključiti Google izvor u `CalendarService`, s cacheom i timeoutom.
-3. Obrada grešaka i `sources.google` (11.5); bannere na frontendu.
-4. Stranica Postavke: status veze, poveži, odspoji.
+Faza se radi u šest koraka, svaki sa svojim testovima i commitom (12.1):
+
+1. **6.1 Veza i OAuth tok (backend):** entitet `GoogleCalendarConnection` (8.1) i migracija
+   `AddGoogleCalendarConnections`; pravi `connect` i `callback` u `Integrations/GoogleCalendar/`
+   zamjenjuju PoC (2.5). Iz reviewa PoC-a: `prompt=consent` i provjera da refresh token nije `null`;
+   provjera `token.Scope` (odznačen kalendar → `denied`, ne `unavailable`); `state` vezan uz
+   prijavljenog korisnika (Data Protection nad `userId:state`); jedan `GoogleAuthorizationCodeFlow`
+   za aplikaciju (singleton); timeout prema Googleu 5 s (11.5). Callback preusmjerava na Postavke
+   s ishodom (D56). Staru PoC dozvolu, ako zatreba, ukloniti na myaccount.google.com/permissions.
+2. **6.2 Status i odspajanje (backend):** `GET /integrations/google` (status, `googleEmail`),
+   `DELETE /integrations/google` (briše vezu i opoziva token kod Googlea; neuspjeli opoziv ne
+   sprječava brisanje); Bruno zahtjevi.
+3. **6.3 Google izvor u `GET /calendar` (backend):** živi dohvat primarnog kalendara za raspon,
+   `IMemoryCache` 5 min po korisniku i rasponu, timeout 5 s; greške i `sources.google` prema 11.5
+   (opozvan token → `NeedsReconnect`). Dashboard ostaje bez Googlea (D56).
+4. **6.4 Stranica Postavke (frontend):** status veze, „Poveži“, „Odspoji“ (uz potvrdu), poruka
+   nakon povratka s Googlea (`?google=`).
+5. **6.5 Google u kalendaru (frontend):** sivi događaji s oznakom „G“, samo za čitanje, detalji s
+   „Otvori u Google Calendaru“; banneri za `needsReconnect` i `unavailable`, diskretan poziv na
+   povezivanje za `notConnected`.
+6. **6.6 Profil:** `PUT /auth/me` (ime, vremenska zona, 9.2) i forma na Postavkama (O2).
 
 **Gotovo kada:** Google događaji su vidljivi u kalendaru aplikacije, a opozvan token i
-nedostupan Google ne ruše kalendar.
+nedostupan Google ne ruše kalendar; korisnik mijenja ime i vremensku zonu.
 
 ### Faza 7 — Završno testiranje i predaja
 
@@ -1288,6 +1300,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D53 | Slika uz obavijest (5.5): samo JPEG, PNG i WebP do **2 MB**, tip po **prvim bajtovima** (ne po nastavku ni `Content-Type`), SVG nije dopušten; ime je novi GUID, nastavak iz prepoznatog tipa; datoteka se sprema točno kakva je stigla (bez obrade, bez paketa) u `storage/uploads` (izvan `wwwroot`); poslužuje se kao statička datoteka na **`/uploads/{ime}`**, izvan `/api` (API ostaje samo JSON), nakon `UseAuthorization`, pa je samo za prijavljene (neprijavljeni `401`), s `X-Content-Type-Options: nosniff`; slika skice nije dodatno skrivena od prijavljenih jer je ime nemoguće pogoditi; nova slika zamjenjuje staru (stara datoteka se briše), `DELETE …/image` je idempotentan (`204`), brisanje obavijesti briše i datoteku; promjena slike pomiče `UpdatedAtUtc`; nema concurrency tokena: kod dva istovremena uploada vrijedi zadnji (datoteka prvog može ostati na disku), a upload istovremen s brisanjem obavijesti daje `500` (nova datoteka se obriše); djelomična datoteka nakon prekinutog uploada se briše; tijelo koje nije multipart daje `415`; pogrešan tip ili veličina `400` uz `Image`, a zahtjev veći od granice forme (2 MB + 64 KB) također `400` (okvir ne pročita formu), ne `413`; slika se dodaje tek nakon prvog spremanja (endpoint treba id) i sprema se odmah, neovisno o gumbu „Spremi“; prikazuje se na detalju i u uređivanju, ne na karticama ni traci; `alt=""` (ilustracija, sav sadržaj je u tekstu) | Provjera bajtova sprječava da se npr. HTML preimenovan u `.png` posluži kao stranica; nasumično ime sprječava `../` i prepisivanje. Statičke datoteke izvan `/api` čuvaju pravilo „API vraća samo JSON“, a fallback policy ih štiti bez novog koda. Kartice ostaju kompaktne. Bez polja za alt tekst nema nove migracije |
 | D54 | Upravljanje korisnicima (5.6): popis s pretragom po dijelu e-maila ili imena (bez razlike velikih i malih slova; `%` i `_` su obični znakovi), poredak po imenu pa e-mailu, 20 po stranici (najviše 100), bez filtra po ulozi; uloge po točnom nazivu iz `Roles` (`Student`, `Urednik`, `Admin`), nepoznata `400` uz `Role`; promjena uloge zamjenjuje staru; Admin ne mijenja vlastitu ulogu i ne deaktivira sebe (`409`), a promjena koja bi ostavila nula aktivnih Admina je `409` (Admin ne mijenja sebe, ali to je dosegljivo kad degradirani ili deaktivirani Admin još do minute ima stari kolačić s ulogom Admin i pokuša degradirati onoga tko ga je degradirao — tada `409`; provjera je u transakciji, ali bez zaključavanja, pa dva Admina koja istovremeno degradiraju jedan drugoga nisu zaštićena); popis i promjene oslanjaju se na „točno jednu ulogu“ (korisnik bez uloge ne bi se vidio, s dvije bi bio dvaput); ista vrijednost (ista uloga, već aktivan) je `200` **bez** novog security stampa i bez provjere pravila; svaka stvarna promjena mijenja security stamp, pa je korisnik odjavljen unutar minute; deaktiviran korisnik se može ponovno aktivirati, a njegovi podaci i obavijesti ostaju; sukob je `409` (pravilo o stanju), ne `400` ni `403` | Pretraga i poredak po imenu odgovaraju tome kako Admin traži osobu. Ista vrijednost ne odjavljuje korisnika bez razloga. Pravila su čiste funkcije (`UserAdminRules`), pa se objašnjavaju i testiraju bez baze. Malo administratora rijetko istovremeno mijenja jedan drugoga |
 | D55 | Korisnici na frontendu (5.7): pretraga po imenu ili e-mailu na **Enter ili „Traži“** (ne pri svakom znaku, kao pretraga zadataka), pretraga i stranica u adresi, 20 po stranici; tablica Ime, E-mail, Uloga, Status (tekst „Aktivan“/„Deaktiviran“), Registriran (`dd/MM/yyyy`); uloga se mijenja **izbornikom u retku** uz **potvrdu** (korisnik se odjavljuje), deaktivacija uz potvrdu, aktivacija bez nje; vlastiti red ima „(ti)“, a izbornik i gumb su zaključani s objašnjenjem; dok traje jedna radnja, svi redovi su zaključani; dva razloga `409` razlikuju se po engleskom `detail` s backenda (`ApiError.detail`), koji se ne prikazuje (D19), a nepoznat razlog dobiva poruku za oba pravila; stranica se učitava lijeno | Potvrda sprječava slučajnu odjavu korisnika jednim klikom. Zaključan vlastiti red pokazuje pravilo 10.2 prije nego što backend vrati `409`. Isti obrasci kao u CMS-u (D52) i ocjenama (D47) |
+| D56 | Google povezivanje (6.1): `connect` i `callback` su navigacija preglednika, pa **ne vraćaju JSON** nego preusmjeravaju: `connect` na Google, `callback` na **`/app/settings?google=<ishod>`** (relativna adresa, kroz Vite proxy), poruku na hrvatskom prikazuje frontend. Ishodi: `connected`; `denied` (korisnik kliknuo „Odustani“ ili odznačio kalendar — `token.Scope` bez `calendar.readonly`); `error` (neispravan, istekao, tuđi ili već iskorišten `state`, Google odbio kod, Google nije izdao refresh token, druga greška od Googlea, greška baze pri spremanju veze); `unavailable` (Google ne odgovara, timeout 5 s, 5xx ili rate limit `429`, integracija nije konfigurirana). Neprijavljeni i dalje `401`. **State vezan uz korisnika:** nasumični `state` ide Googleu, a `HttpOnly` kolačić (`SameSite=Lax`, putanja `/api/v1/integrations/google`) nosi `userId:state` zaštićen kroz Data Protection s rokom 10 min; callback ga prihvaća samo za istog prijavljenog korisnika i isti `state` (konstantno vrijeme) i briše ga odmah. **E-mail** veze je id primarnog kalendara (`Calendars.Get("primary")`), jer radi s `calendar.readonly` bez dodatnog scopea. Refresh token se enkriptira Data Protectionom (posebna namjena); ponovno povezivanje **zamjenjuje** postojeću vezu i vraća je u `Connected`. Google je iza sučelja `IGoogleOAuthClient` (singleton s jednim `GoogleAuthorizationCodeFlow`); testovi koriste lažnog klijenta. Google se **ne prikazuje na dashboardu** (samo `GET /calendar`). Na obrani se greška pokazuje **opozivom dozvole** na myaccount.google.com/permissions (→ `needsReconnect`), bez posebne postavke za simulaciju. Profil (`PUT /auth/me`, O2) dodan kao korak 6.6 | Callback otvara preglednik, pa bi JSON korisnik vidio kao sirov tekst; preusmjeravanje s ishodom drži hrvatske poruke na frontendu (D19). Bez vezanja `state`a uz korisnika, odjava i prijava drugog korisnika usred povezivanja spojila bi Google račun krivom korisniku (review PoC-a). Id primarnog kalendara izbjegava traženje dodatne dozvole (`email`). Dashboard prikazuje pravila iz pogl. 7 i ne treba zvati Google pri svakom otvaranju. Opoziv dozvole je stvarna situacija iz 11.5 i ne traži dodatni kod |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

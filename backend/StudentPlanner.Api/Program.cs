@@ -78,9 +78,13 @@ builder.Services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.S
 builder.Services.AddSingleton<AnnouncementImageStorage>();
 builder.Services.AddSingleton<JsonSchemaValidator>(); // sheme iz Schemas/ (PLAN 9.3)
 
-// Google Calendar (PoC, Faza 2.5): postavke se čitaju pri zahtjevu, pa ih testovi mogu podmetnuti.
+// Google Calendar (PLAN 11): postavke se čitaju pri prvom korištenju, pa ih testovi mogu podmetnuti.
+// Data Protection (enkripcija state-a i refresh tokena) registrira već Identity.
 builder.Services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);
-builder.Services.AddScoped<GoogleCalendarPocService>();
+builder.Services.AddSingleton<IGoogleOAuthClient, GoogleOAuthClient>(); // jedan thread-safe flow
+builder.Services.AddSingleton<GoogleOAuthState>();
+builder.Services.AddSingleton<GoogleTokenProtector>();
+builder.Services.AddScoped<GoogleConnectionService>();
 
 // ProblemDetails (RFC 9457) kao jedini oblik greške u API-ju.
 builder.Services.AddProblemDetails(options =>

@@ -52,4 +52,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AnnouncementCategory> AnnouncementCategories => Set<AnnouncementCategory>();
 
     public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    public DbSet<GoogleCalendarConnection> GoogleCalendarConnections => Set<GoogleCalendarConnection>();
 }

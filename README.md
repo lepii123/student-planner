@@ -47,11 +47,21 @@ dotnet run --launch-profile http
    dotnet user-secrets set "Google:ClientId" "<client-id>.apps.googleusercontent.com"
    dotnet user-secrets set "Google:ClientSecret" "<client-secret>"
    ```
-3. Provjera (proof of concept): prijavljen u aplikaciju otvoriti
-   http://localhost:5173/api/v1/integrations/google/connect — nakon dozvole u Googleu preglednik
-   prikaže 5 nadolazećih događaja iz primarnog kalendara.
+3. Povezivanje: prijavljen u aplikaciju otvoriti
+   http://localhost:5173/api/v1/integrations/google/connect (kasnije gumb na Postavkama). Nakon
+   Googlea preglednik se vrati na `/app/settings?google=<ishod>` (D56):
+   - `connected` — veza je spremljena u tablicu `GoogleCalendarConnections` (refresh token enkriptiran);
+   - `denied` — kliknuto „Odustani“ ili odznačena dozvola za kalendar;
+   - `error` — istekao ili neispravan pokušaj (npr. povezivanje dulje od 10 min); pokušati ponovno;
+   - `unavailable` — Google ne odgovara ili `Google:*` postavke nisu upisane.
 
 U načinu Testing Google poništava dozvolu nakon 7 dana; tada se ponovno poveže.
+
+**Rješavanje problema:** ako je ishod stalno `unavailable`, a postavke su upisane, pogledati log
+backenda — čest uzrok je da **Google Calendar API** nije uključen u Cloud Consoleu (Google tada
+odgovara 403). Ako je ishod stalno `error`, provjeriti `Google:ClientSecret` u user-secrets (krivi
+secret Google odbija kao `invalid_client`) i log backenda. Ako Google ne izda refresh token (`error`),
+ukloniti staru dozvolu aplikacije na https://myaccount.google.com/permissions i povezati se ponovno.
 
 ### Demo računi
 Pri pokretanju u razvoju aplikacija stvara demo račune (ako ne postoje), s lozinkom iz

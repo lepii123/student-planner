@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using StudentPlanner.Api.Integrations.GoogleCalendar;
 using StudentPlanner.Api.Middleware;
 
 namespace StudentPlanner.Tests.Integration;
@@ -68,7 +70,7 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
             ["RateLimiting:Auth:PermitLimit"] = "100000",    // inače bi testovi udarili u limit
             // Slike obavijesti u privremenu mapu, ne u storage/uploads razvojnog backenda.
             ["Storage:UploadsPath"] = TestStorageUploadsPath,
-            // Lažne Google postavke: testovi nikad ne koriste prave iz user-secrets i ne zovu Google.
+            // Lažne Google postavke: testovi nikad ne koriste prave iz user-secrets (Google je FakeGoogleOAuthClient).
             ["Google:ClientId"] = TestGoogle.ClientId,
             ["Google:ClientSecret"] = "test-client-secret",
             ["Google:RedirectUri"] = TestGoogle.RedirectUri,
@@ -82,6 +84,9 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
         {
             // Kontroleri iz testnog projekta (npr. AdminOnlyTestController) postoje samo u testovima.
             services.AddControllers().AddApplicationPart(typeof(ApiFactoryBase).Assembly);
+            // Lažni Google (D56): nijedan test ne zove pravi Google.
+            services.RemoveAll<IGoogleOAuthClient>();
+            services.AddSingleton<IGoogleOAuthClient, FakeGoogleOAuthClient>();
             ConfigureServices(services);
         });
     }
