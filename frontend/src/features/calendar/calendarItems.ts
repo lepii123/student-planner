@@ -8,6 +8,16 @@ import { CATEGORY_COLORS, CATEGORY_LABELS } from './eventCategories'
 /** Rok bez kolegija nema boju s backenda (D43). */
 export const NO_COURSE_COLOR = '#64748B'
 
+/**
+ * Google stavka (D60): svijetlosiva podloga s tamnijim rubom i oznakom "G" — vanjski izvor samo za
+ * čitanje ne smije izgledati kao rok bez kolegija (NO_COURSE_COLOR) ni privući pažnju bojom.
+ */
+export const GOOGLE_COLOR = '#E2E8F0'
+export const GOOGLE_BORDER_COLOR = '#94A3B8'
+
+/** Google događaj bez naslova (backend šalje prazan string, D58; tekst dodaje frontend, D19). */
+export const UNTITLED = '(bez naslova)'
+
 /** Kratka oznaka vrste uz naziv kolegija: "Baze podataka — P" (primjer u 9.2). */
 const KIND_SHORT: Record<ScheduleKind, string> = {
   lecture: 'P',
@@ -18,6 +28,9 @@ const KIND_SHORT: Record<ScheduleKind, string> = {
 
 /** Boja stavke (6.1): događaj = boja kategorije; rok i predavanje = boja kolegija. */
 export function itemColor(item: CalendarItem): string {
+  if (item.source === 'google') {
+    return GOOGLE_COLOR
+  }
   if (item.source === 'event' && item.category) {
     return CATEGORY_COLORS[item.category]
   }
@@ -26,6 +39,9 @@ export function itemColor(item: CalendarItem): string {
 
 /** Naslov u kalendaru; predavanju se dodaje kratka oznaka vrste (D43: backend šalje samo naziv). */
 export function itemTitle(item: CalendarItem): string {
+  if (item.source === 'google') {
+    return item.title.trim() || UNTITLED
+  }
   return item.source === 'lecture' && item.kind
     ? `${item.title} — ${KIND_SHORT[item.kind]}`
     : item.title
@@ -46,8 +62,8 @@ export function itemDescription(item: CalendarItem): string {
     }
     case 'event':
       return `${item.category ? CATEGORY_LABELS[item.category] : 'Događaj'}: ${item.title}${where}`
-    default:
-      return item.title
+    case 'google':
+      return `Google: ${itemTitle(item)}${where}`
   }
 }
 
@@ -65,9 +81,16 @@ export function itemLink(item: CalendarItem): string | null {
   return null
 }
 
-/** Može li se stavka kliknuti: vlastiti događaj otvara formu, ostalo vodi na itemLink. */
+/**
+ * Može li se stavka kliknuti: vlastiti događaj otvara formu, Google stavka prozor s detaljima (D60),
+ * ostalo vodi na itemLink.
+ */
 export function isClickable(item: CalendarItem): boolean {
-  return (item.source === 'event' && item.sourceId !== null) || itemLink(item) !== null
+  return (
+    (item.source === 'event' && item.sourceId !== null) ||
+    item.source === 'google' ||
+    itemLink(item) !== null
+  )
 }
 
 /** Stavka s API-ja → događaj za FullCalendar; izvorna stavka ide u extendedProps za prikaz i klik. */
@@ -82,7 +105,7 @@ export function toEventInput(item: CalendarItem): EventInput {
     // Ništa se ne povlači mišem; događaj se mijenja kroz formu.
     editable: false,
     backgroundColor: color,
-    borderColor: color,
+    borderColor: item.source === 'google' ? GOOGLE_BORDER_COLOR : color,
     textColor: readableTextColor(color),
     // FullCalendar stavku bez poveznice ne prikazuje kao klikabilnu, pa kursor dodajemo sami.
     classNames: isClickable(item) ? ['cursor-pointer'] : [],

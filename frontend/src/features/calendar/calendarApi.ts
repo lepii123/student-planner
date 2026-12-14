@@ -6,7 +6,7 @@ import type { EventCategory } from './eventsApi'
 /** Izvor stavke (backend: Dtos/Calendar/CalendarSource.cs); svaki ima svoj stil (6.1). */
 export type CalendarSource = 'event' | 'deadline' | 'lecture' | 'google'
 
-/** Stanje Google izvora (11.5); do Faze 6 uvijek "notConnected". */
+/** Stanje Google izvora (11.5, D58). */
 export type GoogleSourceStatus = 'ok' | 'notConnected' | 'needsReconnect' | 'unavailable'
 
 /**
@@ -34,6 +34,8 @@ export type CalendarItem = {
   location: string | null
   status: TaskStatus | null
   isOverdue: boolean | null
+  /** Poveznica na događaj u Google Calendaru; samo Google stavke (D58), ostali null. */
+  htmlLink: string | null
 }
 
 export type CalendarResponse = {

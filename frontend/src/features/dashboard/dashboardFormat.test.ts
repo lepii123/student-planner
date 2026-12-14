@@ -83,6 +83,7 @@ describe('scheduleTime', () => {
     location: null,
     status: null,
     isOverdue: null,
+    htmlLink: null,
   }
 
   it('lokalno vrijeme (Zagreb, zimi +1 h)', () => {

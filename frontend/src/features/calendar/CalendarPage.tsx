@@ -15,6 +15,8 @@ import type { CalendarItem, CalendarRange } from './calendarApi'
 import { CalendarItemContent } from './CalendarItemContent'
 import { itemLink, toEventInput } from './calendarItems'
 import { EventFormDialog, type EventDialogTarget } from './EventFormDialog'
+import { GoogleEventDialog } from './GoogleEventDialog'
+import { GoogleSourceNotice } from './GoogleSourceNotice'
 import { defaultSlot, slotFromSelection } from './eventTimes'
 import { useCalendar } from './useCalendar'
 
@@ -30,9 +32,9 @@ const HEADER_TOOLBAR = {
 const BACK_TO_CALENDAR = backState('/app/calendar', 'Kalendar')
 
 /**
- * Kalendar (PLAN 6.4, 4.3): događaji, rokovi i predavanja iz GET /calendar (D43). Klik ili
- * povlačenje po praznom terminu otvara novi događaj; klik na stavku otvara događaj (forma),
- * zadatak ili kolegij. Prikaz je u zoni preglednika, tjedan od ponedjeljka (6.5).
+ * Kalendar (PLAN 6.4, 4.3): događaji, rokovi, predavanja i Google iz GET /calendar (D43, D60).
+ * Klik ili povlačenje po praznom terminu otvara novi događaj; klik na stavku otvara događaj (forma),
+ * zadatak, kolegij ili detalje Google događaja. Prikaz je u zoni preglednika, tjedan od ponedjeljka (6.5).
  */
 export function CalendarPage() {
   const navigate = useNavigate()
@@ -41,6 +43,8 @@ export function CalendarPage() {
   const [dialogTarget, setDialogTarget] = useState<EventDialogTarget>(() => ({
     slot: defaultSlot(new Date()),
   }))
+  const [googleItem, setGoogleItem] = useState<CalendarItem | null>(null)
+  const [googleOpen, setGoogleOpen] = useState(false)
   const calendar = useCalendar(range)
   const events = useMemo(() => calendar.data?.items.map(toEventInput) ?? [], [calendar.data])
   const isEmpty = calendar.isSuccess && !calendar.isPlaceholderData && events.length === 0
@@ -66,6 +70,11 @@ export function CalendarPage() {
     const item = event.extendedProps.item as CalendarItem
     if (item.source === 'event' && item.sourceId !== null) {
       openDialog({ eventId: item.sourceId })
+      return
+    }
+    if (item.source === 'google') {
+      setGoogleItem(item)
+      setGoogleOpen(true)
       return
     }
     const link = itemLink(item)
@@ -109,6 +118,10 @@ export function CalendarPage() {
           </Button>
         </div>
       )}
+      {/* Kod greške (i pozadinskog osvježavanja) vidi se samo crvena poruka, D60. */}
+      {calendar.data && !calendar.isError && (
+        <GoogleSourceNotice status={calendar.data.sources.google} />
+      )}
       {isEmpty && (
         <p className="text-sm text-muted-foreground">
           U ovom razdoblju nema ničega. Klikni ili povuci po kalendaru za novi događaj.
@@ -146,6 +159,7 @@ export function CalendarPage() {
         target={dialogTarget}
         onClose={() => setDialogOpen(false)}
       />
+      <GoogleEventDialog open={googleOpen} item={googleItem} onClose={() => setGoogleOpen(false)} />
     </div>
   )
 }

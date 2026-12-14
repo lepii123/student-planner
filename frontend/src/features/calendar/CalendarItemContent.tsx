@@ -17,8 +17,9 @@ type CalendarItemContentProps = {
 
 /**
  * Izgled jedne stavke prema izvoru (6.1): predavanje prugasto, rok sa zastavicom (prekrižen kad je
- * završen, s oznakom "Kasni"), događaj u boji kategorije. Puni opis je u title za oblačić i
- * u skrivenom tekstu za čitač zaslona; vidljivi dijelovi su mu skriveni da se ne čitaju dvaput.
+ * završen, s oznakom "Kasni"), događaj u boji kategorije, Google siv s oznakom "G" (D60).
+ * Puni opis je u title za oblačić i u skrivenom tekstu za čitač zaslona; vidljivi dijelovi su mu
+ * skriveni da se ne čitaju dvaput.
  */
 export function CalendarItemContent({ item, title, timeText }: CalendarItemContentProps) {
   const completed = item.source === 'deadline' && item.status === 'completed'
@@ -35,6 +36,11 @@ export function CalendarItemContent({ item, title, timeText }: CalendarItemConte
       </span>
       <span aria-hidden className="flex min-w-0 items-center gap-1 font-medium">
         {item.source === 'deadline' && <Flag className="size-3 shrink-0" aria-hidden />}
+        {item.source === 'google' && (
+          <span className="shrink-0 rounded bg-white px-1 text-[10px] font-bold text-slate-600">
+            G
+          </span>
+        )}
         {item.isOverdue && (
           <span className="shrink-0 rounded bg-white px-1 text-[10px] font-semibold text-destructive">
             Kasni

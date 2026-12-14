@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { DARK_TEXT, LIGHT_TEXT } from '@/lib/colors'
 import type { CalendarItem } from './calendarApi'
 import {
+  GOOGLE_BORDER_COLOR,
+  GOOGLE_COLOR,
+  isClickable,
   itemColor,
   itemDescription,
   itemLink,
@@ -26,6 +29,7 @@ const base: CalendarItem = {
   location: null,
   status: null,
   isOverdue: null,
+  htmlLink: null,
 }
 
 const lecture: CalendarItem = {
@@ -64,6 +68,45 @@ const ownEvent: CalendarItem = {
   category: 'sportHealth',
   location: 'Teretana',
 }
+
+const google: CalendarItem = {
+  ...base,
+  id: 'google:abc',
+  source: 'google',
+  sourceId: null,
+  title: 'Rođendan',
+  location: 'Zagreb',
+  htmlLink: 'https://www.google.com/calendar/event?eid=abc',
+}
+
+describe('Google stavka (D60)', () => {
+  it('je svijetlosiva s tamnijim rubom i tamnim tekstom', () => {
+    expect(itemColor(google)).toBe(GOOGLE_COLOR)
+    expect(toEventInput(google)).toMatchObject({
+      backgroundColor: GOOGLE_COLOR,
+      borderColor: GOOGLE_BORDER_COLOR,
+      textColor: DARK_TEXT,
+      editable: false,
+      classNames: ['cursor-pointer'],
+    })
+  })
+
+  it('bez naslova dobiva "(bez naslova)"', () => {
+    expect(itemTitle(google)).toBe('Rođendan')
+    expect(itemTitle({ ...google, title: '' })).toBe('(bez naslova)')
+    expect(itemTitle({ ...google, title: '   ' })).toBe('(bez naslova)')
+  })
+
+  it('opis kaže da je iz Googlea', () => {
+    expect(itemDescription(google)).toBe('Google: Rođendan, Zagreb')
+    expect(itemDescription({ ...google, title: '', location: null })).toBe('Google: (bez naslova)')
+  })
+
+  it('klik otvara detalje u aplikaciji, ne adresu', () => {
+    expect(isClickable(google)).toBe(true)
+    expect(itemLink(google)).toBeNull()
+  })
+})
 
 describe('itemColor', () => {
   it('događaj ima boju kategorije, rok i predavanje boju kolegija', () => {
