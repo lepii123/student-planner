@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:wwwroot": "tsc -b && vite build --outDir ../backend/StudentPlanner.Api/wwwroot --emptyOutDir",
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "format": "prettier --write .",

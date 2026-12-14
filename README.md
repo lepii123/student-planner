@@ -42,6 +42,8 @@ dotnet run --launch-profile http
    **Google Calendar API**, postaviti OAuth consent screen (External, Testing, svoj račun kao
    test korisnik, scope `calendar.readonly`) i napraviti OAuth klijent (Web application) s
    redirect URI-jem `http://localhost:5173/api/v1/integrations/google/callback` (PLAN 11.3).
+   Za pokretanje bez Vitea (vidi „Jedan port“ ispod) dodati i
+   `http://localhost:5282/api/v1/integrations/google/callback`.
 2. Upisati klijent u user-secrets (u `backend/StudentPlanner.Api`):
    ```powershell
    dotnet user-secrets set "Google:ClientId" "<client-id>.apps.googleusercontent.com"
@@ -137,6 +139,23 @@ npm run dev                  # http://localhost:5173 (backend mora biti pokrenut
 - Vite prosljeđuje `/api/*` backendu na `http://localhost:5282`, pa su frontend i API na istoj adresi.
 - Provjera prije commita: `npm run build`, `npm run lint`, `npm run test` (Vitest), `npm run format:check`
   (`npm run format` sam preformatira kod prema `.prettierrc`).
+
+### Jedan port: izgrađeni frontend iz backenda (za predaju i demo)
+Backend poslužuje izgrađeni React i API na istoj adresi, bez Vitea (D62):
+```powershell
+cd frontend
+npm install
+npm run build:wwwroot        # build u backend/StudentPlanner.Api/wwwroot (nije u gitu)
+cd ../backend/StudentPlanner.Api
+dotnet run --launch-profile wwwroot   # http://localhost:5282
+```
+- Aplikacija je na http://localhost:5282; osvježavanje bilo koje stranice (npr. `/app/calendar`) radi.
+- Profil `wwwroot` je i dalje okruženje Development (čita user-secrets, stvara demo račune), a Google
+  callback je na portu 5282 (taj redirect URI mora biti upisan u Google Consoleu, vidi gore).
+- Backend provjerava postoji li `wwwroot/index.html` **pri pokretanju**: ako je prvi `npm run build:wwwroot`
+  pokrenut dok backend već radi, backend treba ponovno pokrenuti.
+- Nakon promjene frontenda ponovno pokrenuti `npm run build:wwwroot`. Dok `wwwroot` postoji, backend ga
+  poslužuje i na običnom `http` profilu; za razvoj se svejedno koristi Vite na 5173.
 
 ## Korišteni alati
 Claude Code korišten je kao pomoć pri postavljanju projekta, objašnjavanju koncepata i code reviewu.

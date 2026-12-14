@@ -105,6 +105,9 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // OpenAPI dokument na /openapi/v1.json (ugrađeno u .NET 10).
 builder.Services.AddOpenApi();
 
+// Izgrađeni React iz wwwroot na istoj adresi kao API, ako postoji (D62, Configuration/SpaHosting.cs).
+builder.Services.AddSpaHosting();
+
 var app = builder.Build();
 
 // Sheme se učitaju odmah: neispravna shema ruši pokretanje, a ne prvi POST /tasks.
@@ -130,6 +133,9 @@ else
     app.UseHttpsRedirection();
 }
 
+// React iz wwwroot (samo ako je izgrađen): javne datoteke, zato prije UseAuthorization (D62).
+app.UseSpaStaticFiles();
+
 // CSRF zaštita: POST/PUT/PATCH/DELETE bez X-Requested-With -> 400 (PLAN 10.1).
 app.UseMiddleware<RequireXRequestedWithMiddleware>();
 
@@ -152,6 +158,8 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.MapControllers();
+// Ostale putanje osim /api i /uploads vraćaju index.html, da React rute rade i nakon osvježavanja (D62).
+app.MapSpaFallback();
 
 // Demo korisnici (ako su uključeni i lozinka je u user-secrets); ne ruši pokretanje (D23).
 await DemoUserSeeder.TrySeedAsync(app.Services);

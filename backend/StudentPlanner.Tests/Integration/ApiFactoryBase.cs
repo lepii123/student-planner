@@ -24,6 +24,15 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
     /// </summary>
     protected static readonly string TestStorageUploadsPath = ResetTestStorage();
 
+    /// <summary>
+    /// Webroot testnog API-ja. Zadano mapa koja ne postoji: testovi ne ovise o tome je li netko
+    /// izgradio React u pravi wwwroot (D62). SpaFactory podmeće mapu s lažnim buildom.
+    /// </summary>
+    protected virtual string WebRootPath => Path.Combine(TestStorageRoot, "no-wwwroot");
+
+    /// <summary>Zajednička mapa svih privremenih datoteka testova (briše se na početku pokretanja).</summary>
+    protected static string TestStorageRoot => Path.GetDirectoryName(TestStorageUploadsPath)!;
+
     private static string ResetTestStorage()
     {
         var root = Path.Combine(Path.GetTempPath(), "studentplanner-tests");
@@ -76,6 +85,11 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
             ["Google:RedirectUri"] = TestGoogle.RedirectUri,
         };
         AddSettings(settings);
+
+        // Webroot bez pravog React builda (D62). U Developmentu ASP.NET pravi wwwroot dodaje i kroz
+        // manifest "static web assets" (nastaje pri buildu), pa i njega treba zamijeniti nepostojećim.
+        builder.UseWebRoot(WebRootPath);
+        builder.UseSetting(WebHostDefaults.StaticWebAssetsKey, Path.Combine(TestStorageRoot, "no-manifest.json"));
 
         // Dodaje se nakon API-jevih izvora konfiguracije (appsettings, user-secrets), pa ih nadjačava.
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(settings));

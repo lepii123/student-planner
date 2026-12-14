@@ -248,7 +248,7 @@ student-planner/
     │   ├── Extensions/                   # pomoćne proširene metode (npr. User.GetUserId())
     │   ├── Middleware/                   # obrada grešaka, X-Requested-With, odgovori kolačića
     │   ├── storage/uploads/              # slike obavijesti (u .gitignore, NE u wwwroot)
-    │   └── wwwroot/                      # React build u produkciji (generirano)
+    │   └── wwwroot/                      # React build za predaju/demo (generirano, D62)
     └── StudentPlanner.Tests/
         ├── Integration/
         └── Unit/
@@ -706,8 +706,8 @@ Pravila:
 - [ ] Svaki upit privatnih podataka filtrira po `UserId` iz claimsa
 - [ ] `[Authorize]` globalno (fallback policy), `[AllowAnonymous]` samo na register/login/health
       (i OpenAPI/Scalar, koji postoje samo u razvoju). Posljedica: neprijavljeni na nepostojećoj
-      ruti dobiva `401`, ne `404`, pa ne može otkriti koje rute postoje. U produkciji
-      `MapFallbackToFile` (React) treba `.AllowAnonymous()`.
+      ruti dobiva `401`, ne `404`, pa ne može otkriti koje rute postoje. Kad se React poslužuje
+      iz `wwwroot` (D62), `MapFallbackToFile` (React) ima `.AllowAnonymous()`, ali ne za `/api` i `/uploads`.
 - [ ] `[Authorize(Roles = ...)]` na CMS i admin kontrolerima
 - [ ] Sadržaj obavijesti prikazan bez `dangerouslySetInnerHTML` (ili sanitiziran ako je HTML)
 - [ ] Upload slike: samo JPEG/PNG/WebP, do 2 MB, provjera stvarnog tipa, novo nasumično ime
@@ -1188,20 +1188,29 @@ nedostupan Google ne ruše kalendar; korisnik mijenja ime i vremensku zonu.
 
 ### Faza 7 — Završno testiranje i predaja
 
-1. Proći sve tokove ručno kao Student, Urednik i Admin.
-2. `dotnet test`, `npm run build`, `npm run lint` bez grešaka.
-3. Provjeriti 1366×768 i 1920×1080, prazna stanja, poruke grešaka.
-4. Bogati **seed podaci** za demo (semestar, 5–6 kolegija s rasporedom, 20-ak zadataka u
-   raznim statusima, nekoliko ocjena, 3–4 obavijesti), da ekrani na videu nisu prazni.
-   *Djelomično napravljeno ranije (nakon 3.6a, D40):* `DemoDataSeeder` (semestri, kolegiji,
-   raspored, zadaci); ovdje se dodaju ocjene, obavijesti i ostalo što tada postoji.
-5. `git status` i povijest: nema tajni ni `bin/`, `obj/`, `node_modules/`, `dist/`.
-6. SQL dump (format kao u profesorovom primjeru):
+Faza se radi u sedam koraka; korak s promjenom koda ima svoje testove i commit (12.1):
+
+1. **7.1 Provjera stanja:** `dotnet build`/`dotnet test`, `npm run build`/`lint`/`test`/`format:check`
+   bez grešaka; u gitu i u povijesti nema tajni ni `bin/`, `obj/`, `node_modules/`, `dist/`;
+   `dotnet list package --vulnerable` i `npm audit` (zakrpe samo unutar postojećih verzija, bez
+   prelaska na .NET 11). Commit samo ako se nešto nađe.
+2. **7.2 Build za predaju (jedan port, D62):** `npm run build:wwwroot` gradi React izravno u
+   `backend/StudentPlanner.Api/wwwroot`, a `dotnet run --launch-profile wwwroot` poslužuje
+   aplikaciju i API na `http://localhost:5282`; React rute rade i nakon osvježavanja stranice.
+3. **7.3 Demo podaci:** provjeriti seed prema potrebama videa (semestar, 5–6 kolegija s
+   rasporedom, 20-ak zadataka u raznim statusima i završenih za produktivnost, nekoliko ocjena,
+   3–4 obavijesti) i dodati samo ono što nedostaje. *Većinom napravljeno ranije:*
+   `DemoDataSeeder` (D40), `DemoAnnouncementSeeder` (D50).
+4. **7.4 Ručni prolaz:** popis ručnih provjera u `docs/testing.md` (svi tokovi kao Student,
+   Urednik i Admin; 1366×768 i 1920×1080; prazna stanja; poruke grešaka), proći ga na buildu iz
+   7.2; svaki nađeni problem je zaseban mali `fix(...)` commit.
+5. **7.5 Dokumentacija:** ER dijagram u `docs/` (Mermaid) i `docs/testing.md` (strategija iz
+   12.2, pokretanje testova, sigurnosni testovi iz 10.4 s nazivima test klasa, Bruno).
+6. **7.6 SQL dump:** iz **čiste baze** (migracije + demo podaci), nikad iz razvojne baze (u njoj
+   su stvarni računi i Google token), format kao u profesorovom primjeru:
    `mysqldump -u studentplanner -p --routines --no-tablespaces studentplanner > database/studentplanner.sql`
-7. Produkcijski build: React `dist/` → `wwwroot`, u `Program.cs` `UseStaticFiles()` +
-   `MapFallbackToFile("index.html")`, da React rute rade i nakon osvježavanja stranice.
-8. README: preduvjeti, tajne, pokretanje, demo računi, sekcija „Korišteni alati“.
-9. ER dijagram u `docs/`, `docs/testing.md`.
+7. **7.7 README i provjera na drugom računalu:** preduvjeti, tajne, pokretanje, uvoz dumpa, demo
+   računi, sekcija „Korišteni alati“; projekt se klonira na laptop i pokrene samo prema README-u.
 
 **Gotovo kada:** druga osoba može klonirati repozitorij i pokrenuti projekt samo prema README-u.
 
@@ -1325,6 +1334,7 @@ Prema uputama profesora. **Ako ijedna stavka nedostaje, projekt se smatra nepotp
 | D59 | Postavke na frontendu (6.4): ruta `/app/settings` je `SettingsPage` (za sada samo kartica Google Calendar; profil dolazi u 6.6). **Stanja kartice** prema `GET /integrations/google` (D57): `notConnected` → „Nije povezano.“ i „Poveži Google Calendar“; `connected` → povezani račun i datum povezivanja te „Odspoji“; `needsReconnect` → žuta poruka „Veza s Googleom je istekla ili je dozvola opozvana“, račun, „Ponovno poveži“ i „Odspoji“; `configured: false` → **nema povezivanja** (bez veze poruka „Povezivanje s Google Calendarom nije postavljeno na serveru.“ i bez gumba, s postojećom vezom samo „Odspoji“), jer bi povezivanje sigurno završilo s `unavailable`; koji gumbi za koje stanje odlučuje čista funkcija `googleActions` (testirana). „Poveži“ je **obična poveznica** (`<a href="/api/v1/integrations/google/connect">`), ne `fetch`. **Ishod** `?google=` → poruka (`connected` → uspjeh „Google Calendar je povezan.“; `denied` → greška „Povezivanje je otkazano ili nije dana dozvola za kalendar.“; `error` → greška „Povezivanje nije uspjelo. Pokušaj ponovno.“; `unavailable` → greška „Google Calendar trenutno nije dostupan. Pokušaj kasnije.“; nepoznata vrijednost se ignorira) prikazuje se jednom, a parametar se odmah miče iz adrese (`replace`). **Odspajanje** traži potvrdu (gumb potvrde nije crven: radnja je bezopasna i povratna), zatim kartica odmah prelazi u „Nije povezano“ i osvježavaju se status i kalendar. Nova boja **`warning`** (tamni jantar #8a5a00 na `bg-warning/10`, kontrast ≥ 4,5:1) za žute poruke, koristi se kroz novu varijantu `FormAlert` `warning` (i banner u 6.5). Bez poveznice na myaccount.google.com/permissions | Preglednik mora stvarno otići na Google i vratiti se (D56), pa `fetch` ne bi radio. Uklanjanje parametra sprječava da osvježavanje stranice ili povratak na nju ponovno pokaže „povezan“. `error` se dobije i kad korisnik klikne „Odustani“ nakon isteka od 10 min, pa poruka ne govori o grešci servera. Odspajanje ne briše podatke aplikacije i može se ponoviti, pa crveni gumb ne bi bio primjeren; potvrda ipak štiti od slučajnog klika (6.5). Opoziv na Googleu radi backend (D57), pa vanjska poveznica nije potrebna |
 | D60 | Google u kalendaru na frontendu (6.5): Google stavka je **svijetlosiva** (`#E2E8F0`, rub `#94A3B8`, tamni tekst) s bijelom oznakom **„G“** ispred naslova; prazan naslov → „(bez naslova)“; opis za čitač zaslona i oblačić „Google: naslov, mjesto“. **Klik** otvara prozor s detaljima samo za čitanje (naslov, lokalno vrijeme, mjesto, gumb „Otvori u Google Calendaru“ u novoj kartici s `rel="noopener noreferrer"`, **samo za `https:` poveznicu** — bez `htmlLink` ili s drugom shemom gumba nema); vrijeme: unutar dana „14/12/2026 10:00 – 11:30“, preko ponoći s punim datumom kraja, cjelodnevni „14/12/2026“ ili „14/12/2026 – 16/12/2026“ (kraj s backenda je dan nakon zadnjeg, D58, pa se oduzima dan). **Poruka iznad kalendara** prema `sources.google`: `ok` → ništa; `needsReconnect` → žuti `FormAlert` „Veza s Google Calendarom je istekla ili je dozvola opozvana.“ s poveznicom „Ponovno poveži“ izravno na `/integrations/google/connect` (povratak na Postavke s ishodom, D56; na serveru bez Google postavki to završi porukom „nije dostupan“ na Postavkama — svjesno prihvaćeno, jer backend `needsReconnect` vraća prije provjere postavki, a slučaj je rijedak); `unavailable` → žuti `FormAlert` „Google Calendar trenutno nije dostupan. Ostali podaci su prikazani normalno.“; `notConnected` → diskretan sivi redak „Google Calendar nije povezan.“ s poveznicom na Postavke, uvijek vidljiv (bez skrivanja); dok se kalendar prvi put učitava ili kad dohvat padne (i kad padne osvježavanje već učitanog raspona), Google poruke nema, vidi se samo crvena greška kalendara. Pravila su čiste funkcije (`googleSource.ts` poruke, `googleEventFormat.ts` vrijeme i poveznica, `calendarItems.ts`) s unit testovima | Svijetlosiva se ne miješa s tamnosivim rokom bez kolegija (`#64748B`) i ne privlači pažnju kao vlastiti podaci; oznaka „G“ znači da boja nije jedini nositelj informacije (6.5). Detalji u aplikaciji (11.2) ne vode korisnika iz aplikacije slučajnim klikom. `htmlLink` dolazi iz vanjskog izvora, pa se provjerava shema (obrana u dubinu, iako React blokira `javascript:`). Žuto, a ne crveno, jer kalendar radi (11.5). `notConnected` vodi na Postavke jer samo one znaju je li povezivanje uopće postavljeno na serveru (D59); gumb za skrivanje tražio bi pamćenje stanja |
 | D61 | Profil (6.6): `PUT /auth/me` s `{ displayName, timeZoneId }` → `200` `MeResponse`; ime kao kod registracije (obavezno, do 100 znakova, razmaci oko imena se miču); zona mora biti **IANA id koji server poznaje** (`Europe/Zagreb`, `UTC`) — Windows id (`Central Europe Standard Time`), nepostojeća zona ili druga velika/mala slova → `400` uz `TimeZoneId` (`TimeZoneRules`); korisnik koji više ne postoji → `401` (kao `GET /auth/me`); dva istovremena spremanja (npr. dvije kartice) → drugo dobiva `409` (Identity `ConcurrencyStamp`), frontend: „Profil je u međuvremenu promijenjen. Osvježi stranicu i pokušaj ponovno.“; atributi DTO-a provjeravaju se prije zone, pa uz neispravno ime i zonu prvi `400` javlja samo ime (kao ostali endpointi s provjerom u kodu); promjena ne mijenja security stamp, pa sesija ostaje. Provjera IANA ida koristi ICU podatke .NET-a (`TryConvertIanaIdToWindowsId`): server s `InvariantGlobalization` ili bez ICU-a odbio bi svaku zonu, a vrlo nova zona koje nema u ICU-u (npr. preglednik javi `Europe/Kyiv`) dobiva `400` i poruku „Server ne prepoznaje ovu vremensku zonu“. **E-mail, lozinka i uloga se ovdje ne mijenjaju** (e-mail se samo prikazuje). Frontend: kartica „Profil“ iznad Google kartice, s „Spremi“ i „Odustani“ (oba aktivna samo kad ima promjena; „Odustani“ vraća spremljene vrijednosti i briše greške); izbornik ima **kratak popis od 18 zona** (Zagreb prvi, ostatak Europe, nekoliko svjetskih, UTC) s gradom i trenutnim pomakom („Zagreb (GMT+1)“), uz zonu profila i zonu računala ako nisu na popisu; nakon spremanja ime se odmah mijenja u izborniku (cache `['auth','me']` iz odgovora), a kod promjene zone ponovno se dohvaćaju svi privatni podaci (gumb pokazuje „Spremam…“ dok to ne završi); poruka „Profil je spremljen.“ nestaje čim se forma ponovno promijeni. Forma čita profil jednom pri otvaranju: promjena u drugoj kartici vidi se tek nakon osvježavanja stranice (svjesno prihvaćeno). **Zona profila i zona prikaza:** pravila iz pogl. 7 (danas, kasni, hitno, semestar, raspored) računaju se u zoni profila, a frontend sva vremena prikazuje u zoni računala (D44); kad se razlikuju, forma to upozorava i nudi „Koristi zonu računala“. Prikaz u zoni profila svjesno se ne radi. Bruno provjerava samo `400` (uspješna izmjena bi promijenila Bruno račun) | Polja iz 9.2 i ništa više: promjena e-maila ili lozinke traži potvrdu i ponovnu prijavu (dodatni opseg). IANA je format koji razumiju preglednik (`Intl`) i Linux; Windows id bi radio samo na Windows serveru. Kratak popis je pregledan, a backend i dalje prihvaća svaku valjanu zonu. Prikaz u zoni profila značio bi `date-fns-tz` u svim prikazima i formama te posebnu zonu za FullCalendar — velika promjena za rijedak slučaj (korisnik je obično u zoni svog računala), pa je upozorenje dovoljno |
+| D62 | Jedan port (7.2): izgrađeni React (`npm run build:wwwroot` → `backend/StudentPlanner.Api/wwwroot`, nije u gitu) poslužuje backend na `http://localhost:5282`. Aplikacija se **ne deploya**: predaja i demo su lokalno (laptop), pa launch profil **`wwwroot`** ostaje u okruženju **Development** (user-secrets, demo računi, Scalar) i samo mijenja `Google:RedirectUri` na port 5282 (oba redirect URI-ja upisana u Google Consoleu). Statičke datoteke iz `wwwroot` idu **prije** `UseAuthorization` (javne, inače bi neprijavljeni dobio `401` za skripte početne stranice); `/uploads` ostaje iza prijave (D53). Fallback `{*path:nonfile:spaRoute}` → `index.html` s `AllowAnonymous`: vlastito ograničenje `SpaRouteConstraint` izuzima putanje koje počinju s `api` ili `uploads` (bez obzira na velika slova), pa nepostojeća API ruta i dalje daje `401`/`404` ProblemDetails, a kriva metoda `405`; nepostojeća datoteka (putanja s točkom) neprijavljenom daje `401` kao i prije; `POST` na React rutu prijavljenom daje `405` ProblemDetails (fallback je registriran samo za `GET`/`HEAD`; neprijavljeni dobiva `401`, a bez `X-Requested-With` `400`). Adresa s praznim prvim segmentom (`//api/x`) dobiva `index.html` — bezopasno, jer je HTML ionako javan i to nije API ruta. Sve se uključuje **samo ako postoji `wwwroot/index.html` pri pokretanju backenda** (prvi build dok backend radi traži ponovno pokretanje), pa razvoj s Viteom i testovi rade kao prije (testni API ima webroot koji ne postoji, `SpaFactory` lažni build). `index.html` ima `Cache-Control: no-cache`, `assets/*` (hash u imenu) godinu dana `immutable` | Pravo `Production` okruženje tražilo bi tajne izvan user-secrets (koji se čitaju samo u Developmentu) i posebne postavke, bez servera na koji bi se išlo. Ograničenje rute umjesto zasebnog fallbacka za `/api` čuva `405` za krivu metodu i ne dodaje nove endpointe. `no-cache` na `index.html` znači da nakon novog builda preglednik ne drži stare skripte |
 
 *Nova odluka = novi redak. Promjena odluke = ažurirati redak i navesti zašto.*
 

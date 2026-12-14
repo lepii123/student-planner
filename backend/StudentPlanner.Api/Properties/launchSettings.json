@@ -10,6 +10,16 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
     },
+    "wwwroot": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5282",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Google__RedirectUri": "http://localhost:5282/api/v1/integrations/google/callback"
+      }
+    },
     "https": {
       "commandName": "Project",
       "dotnetRunMessages": true,
