@@ -87,6 +87,8 @@ public abstract class ApiFactoryBase : WebApplicationFactory<Program>
             // Lažni Google (D56): nijedan test ne zove pravi Google.
             services.RemoveAll<IGoogleOAuthClient>();
             services.AddSingleton<IGoogleOAuthClient, FakeGoogleOAuthClient>();
+            services.RemoveAll<IGoogleEventsClient>();
+            services.AddSingleton<IGoogleEventsClient, FakeGoogleEventsClient>();
             ConfigureServices(services);
         });
     }

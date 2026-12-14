@@ -60,6 +60,10 @@ dotnet run --launch-profile http
 
 U načinu Testing Google poništava dozvolu nakon 7 dana; tada se ponovno poveže.
 
+**Demonstracija greške (11.5):** opozvati dozvolu na https://myaccount.google.com/permissions, pa u
+kalendaru prijeći na **drugi tjedan** (isti tjedan je do 5 min u cacheu, D58) — kalendar radi dalje,
+a `sources.google` je `needsReconnect` dok se račun ponovno ne poveže.
+
 **Rješavanje problema:** ako je ishod stalno `unavailable`, a postavke su upisane, pogledati log
 backenda — čest uzrok je da **Google Calendar API** nije uključen u Cloud Consoleu (Google tada
 odgovara 403). Ako je ishod stalno `error`, provjeriti `Google:ClientSecret` u user-secrets (krivi

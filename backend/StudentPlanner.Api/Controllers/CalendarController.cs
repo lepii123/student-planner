@@ -11,14 +11,16 @@ public sealed class CalendarController(CalendarService calendarService) : ApiCon
 {
     /// <summary>
     /// Stavke za lokalne datume [from, to) u zoni korisnika, najviše 62 dana: vlastiti događaji,
-    /// rokovi (bez otkazanih) i predavanja. Neispravan raspon → 400 uz From ili To.
+    /// rokovi (bez otkazanih), predavanja i Google događaji (sources.google kaže stanje Googlea,
+    /// D58). Neispravan raspon → 400 uz From ili To.
     /// </summary>
     [HttpGet]
     [ProducesResponseType<CalendarResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
-    public async Task<ActionResult<CalendarResponse>> Get([FromQuery] CalendarQuery query)
+    public async Task<ActionResult<CalendarResponse>> Get(
+        [FromQuery] CalendarQuery query, CancellationToken cancellationToken)
     {
-        var result = await calendarService.GetAsync(UserId, query);
+        var result = await calendarService.GetAsync(UserId, query, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
 }

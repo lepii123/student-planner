@@ -30,7 +30,7 @@ public static class CalendarItems
 
     public static Entry FromEvent(CalendarEvent e, TimeZoneInfo zone) => new(
         new CalendarItemResponse(
-            $"event:{e.Id}", CalendarSource.Event, e.Id, e.Title, Utc(e.StartAtUtc), Utc(e.EndAtUtc),
+            $"event:{e.Id}", CalendarSource.Event, e.Id, e.Title, FormatUtc(e.StartAtUtc), FormatUtc(e.EndAtUtc),
             AllDay: false, Editable: true, e.CourseId, Color: null, e.Category, Kind: null, e.Location,
             Status: null, IsOverdue: null),
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(e.StartAtUtc, zone)),
@@ -48,7 +48,7 @@ public static class CalendarItems
 
         var item = new CalendarItemResponse(
             $"task:{task.Id}", CalendarSource.Deadline, task.Id, title,
-            startUtc is null ? Date(dueDate) : Utc(startUtc.Value), End: null,
+            startUtc is null ? FormatDate(dueDate) : FormatUtc(startUtc.Value), End: null,
             AllDay: startUtc is null, Editable: false, task.CourseId, task.Course?.Color,
             Category: null, Kind: null, Location: null, task.Status, TaskRules.IsOverdue(task, nowLocal));
         return new Entry(item, dueDate, startUtc);
@@ -64,15 +64,15 @@ public static class CalendarItems
         var endUtc = Max(LocalTimeConverter.ToUtc(date, slot.EndTime, zone), startUtc);
 
         var item = new CalendarItemResponse(
-            $"slot:{slot.Id}:{Date(date)}", CalendarSource.Lecture, slot.Id, row.CourseName,
-            Utc(startUtc), Utc(endUtc), AllDay: false, Editable: false, row.CourseId, row.CourseColor,
+            $"slot:{slot.Id}:{FormatDate(date)}", CalendarSource.Lecture, slot.Id, row.CourseName,
+            FormatUtc(startUtc), FormatUtc(endUtc), AllDay: false, Editable: false, row.CourseId, row.CourseColor,
             Category: null, slot.Kind, slot.Location, Status: null, IsOverdue: null);
         return new Entry(item, date, startUtc);
     }
 
     private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
 
-    private static string Utc(DateTime utc) => utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+    public static string FormatUtc(DateTime utc) => utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
-    private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public static string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

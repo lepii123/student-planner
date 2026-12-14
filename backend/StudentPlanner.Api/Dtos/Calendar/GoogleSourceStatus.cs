@@ -9,7 +9,7 @@ public enum GoogleSourceStatus
     [JsonStringEnumMemberName("ok")]
     Ok,
 
-    /// <summary>Korisnik nije povezao račun (do Faze 6 uvijek ovo).</summary>
+    /// <summary>Korisnik nije povezao račun.</summary>
     [JsonStringEnumMemberName("notConnected")]
     NotConnected,
 

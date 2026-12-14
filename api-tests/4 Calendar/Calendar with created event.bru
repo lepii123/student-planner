@@ -22,9 +22,11 @@ tests {
     expect(item.source).to.equal("event");
     expect(item.start).to.equal("2031-01-20T17:00:00Z");
     expect(item.editable).to.equal(true);
+    expect(item.htmlLink).to.equal(null); // poveznicu ima samo Google stavka (D58)
   });
 
-  test("Google izvor još nije povezan", function () {
-    expect(res.getBody().sources.google).to.equal("notConnected");
+  test("stanje Google izvora (D58)", function () {
+    // Bruno račun obično nije povezan ("notConnected"); kalendar nikad ne pada zbog Googlea.
+    expect(["ok", "notConnected", "needsReconnect", "unavailable"]).to.include(res.getBody().sources.google);
   });
 }

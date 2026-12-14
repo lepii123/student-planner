@@ -24,10 +24,13 @@ public sealed class GoogleOAuthClient(IOptions<GoogleOptions> options, ILogger<G
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     // Flow ne sprema tokene nigdje (nema DataStore); "userId" mu je samo oznaka u zahtjevu.
-    private const string FlowUserId = "user";
+    internal const string FlowUserId = "user";
 
     // Postavke se čitaju tek pri prvom korištenju (ne pri pokretanju), da testovi mogu podmetnuti svoje.
     private readonly Lazy<GoogleAuthorizationCodeFlow> flow = new(() => CreateFlow(options.Value));
+
+    /// <summary>Jedan flow za cijelu aplikaciju; dijeli ga GoogleEventsClient (osvježavanje tokena).</summary>
+    internal GoogleAuthorizationCodeFlow Flow => flow.Value;
 
     public Uri BuildAuthorizationUrl(string state)
     {
@@ -108,7 +111,7 @@ public sealed class GoogleOAuthClient(IOptions<GoogleOptions> options, ILogger<G
     public static bool IsCodeRejected(HttpStatusCode? statusCode) =>
         statusCode is null || ((int)statusCode < 500 && statusCode != HttpStatusCode.TooManyRequests);
 
-    private static CancellationTokenSource WithTimeout(CancellationToken cancellationToken)
+    internal static CancellationTokenSource WithTimeout(CancellationToken cancellationToken)
     {
         var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         source.CancelAfter(Timeout);
@@ -116,7 +119,7 @@ public sealed class GoogleOAuthClient(IOptions<GoogleOptions> options, ILogger<G
     }
 
     // Prekid od strane našeg klijenta (zatvorio preglednik) nije "Google nedostupan" — on se propušta.
-    private static bool IsUnavailable(Exception ex, CancellationToken cancellationToken) =>
+    internal static bool IsUnavailable(Exception ex, CancellationToken cancellationToken) =>
         ex is GoogleApiException or HttpRequestException or TokenResponseException
         || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 

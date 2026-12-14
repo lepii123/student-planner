@@ -81,11 +81,17 @@ builder.Services.AddSingleton<JsonSchemaValidator>(); // sheme iz Schemas/ (PLAN
 // Google Calendar (PLAN 11): postavke se čitaju pri prvom korištenju, pa ih testovi mogu podmetnuti.
 // Data Protection (enkripcija state-a i refresh tokena) registrira već Identity.
 builder.Services.AddOptions<GoogleOptions>().BindConfiguration(GoogleOptions.SectionName);
-builder.Services.AddSingleton<IGoogleOAuthClient, GoogleOAuthClient>(); // jedan thread-safe flow
+// Jedan thread-safe flow i jedan Google HTTP klijent za cijelu aplikaciju (singletoni).
+builder.Services.AddSingleton<GoogleOAuthClient>();
+// Ista instanca i kroz sučelje; DI je pri gašenju dispose-a dvaput, što je bezopasno (Dispose je idempotentan).
+builder.Services.AddSingleton<IGoogleOAuthClient>(sp => sp.GetRequiredService<GoogleOAuthClient>());
+builder.Services.AddSingleton<IGoogleEventsClient, GoogleEventsClient>();
+builder.Services.AddMemoryCache(); // Google događaji 5 min (11.2)
 builder.Services.AddSingleton<GoogleOAuthState>();
 builder.Services.AddSingleton<GoogleTokenProtector>();
 builder.Services.AddScoped<GoogleConnectionService>();
 builder.Services.AddScoped<GoogleConnectionStatusService>();
+builder.Services.AddScoped<GoogleCalendarSource>();
 
 // ProblemDetails (RFC 9457) kao jedini oblik greške u API-ju.
 builder.Services.AddProblemDetails(options =>

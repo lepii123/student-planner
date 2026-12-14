@@ -1,21 +1,23 @@
 using Microsoft.EntityFrameworkCore;
 using StudentPlanner.Api.Data;
 using StudentPlanner.Api.Dtos.Calendar;
+using StudentPlanner.Api.Integrations.GoogleCalendar;
 using StudentPlanner.Api.Models;
 
 namespace StudentPlanner.Api.Services;
 
 /// <summary>
 /// Kalendar prijavljenog korisnika za raspon datuma (PLAN 4.1 primjer toka, 7.5, 9.2, D43): spaja
-/// vlastite događaje, rokove zadataka i generirana predavanja u jedan oblik. Google dolazi u Fazi 6.
+/// vlastite događaje, rokove zadataka, generirana predavanja i Google događaje (D58) u jedan oblik.
 /// Svaki upit filtrira po UserId, pa korisnik vidi samo svoje.
 /// </summary>
-public sealed class CalendarService(AppDbContext db, UserClock clock)
+public sealed class CalendarService(AppDbContext db, UserClock clock, GoogleCalendarSource googleSource)
 {
     /// <summary>Najdulji raspon jednog upita (9.2): dva mjeseca, dovoljno za mjesečni prikaz.</summary>
     public const int MaxRangeDays = 62;
 
-    public async Task<ServiceResult<CalendarResponse>> GetAsync(string userId, CalendarQuery query)
+    public async Task<ServiceResult<CalendarResponse>> GetAsync(
+        string userId, CalendarQuery query, CancellationToken cancellationToken = default)
     {
         // Nisu null: [Required] je već odbio upit bez njih (400 prije servisa).
         var from = query.From!.Value;
@@ -25,23 +27,31 @@ public sealed class CalendarService(AppDbContext db, UserClock clock)
             return invalid;
         }
 
-        var items = await ItemsAsync(userId, from, to, await clock.ZoneAsync(userId));
+        var zone = await clock.ZoneAsync(userId);
+        var entries = await EntriesAsync(userId, from, to, zone);
+        // Google samo u kalendaru, ne i na dashboardu (D56); nikad ne ruši kalendar (11.5).
+        var google = await googleSource.GetAsync(userId, from, to, zone, cancellationToken);
+        entries.AddRange(google.Entries);
         return ServiceResult<CalendarResponse>.Ok(new CalendarResponse(
-            items, new CalendarSourcesResponse(GoogleSourceStatus.NotConnected)));
+            CalendarItems.InOrder(entries), new CalendarSourcesResponse(google.Status)));
     }
 
     /// <summary>
-    /// Stavke svih izvora za već provjeren raspon [from, to), poredane (D43). Koristi je i dashboard
-    /// za današnji raspored, s jednim danom.
+    /// Stavke vlastitih izvora (bez Googlea) za već provjeren raspon [from, to), poredane (D43).
+    /// Koristi je dashboard za današnji raspored, s jednim danom.
     /// </summary>
     public async Task<List<CalendarItemResponse>> ItemsAsync(
+        string userId, DateOnly from, DateOnly to, TimeZoneInfo zone) =>
+        CalendarItems.InOrder(await EntriesAsync(userId, from, to, zone));
+
+    private async Task<List<CalendarItems.Entry>> EntriesAsync(
         string userId, DateOnly from, DateOnly to, TimeZoneInfo zone)
     {
         var entries = new List<CalendarItems.Entry>();
         entries.AddRange(await EventItemsAsync(userId, from, to, zone));
         entries.AddRange(await DeadlineItemsAsync(userId, from, to, zone, clock.NowIn(zone)));
         entries.AddRange(await LectureItemsAsync(userId, from, to, zone));
-        return CalendarItems.InOrder(entries);
+        return entries;
     }
 
     /// <summary>"to" poslije "from", najviše 62 dana, godine kao kod događaja (D42).</summary>
