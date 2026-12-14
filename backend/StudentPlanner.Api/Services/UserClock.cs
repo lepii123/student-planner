@@ -31,7 +31,8 @@ public sealed class UserClock(AppDbContext db, TimeProvider timeProvider, ILogge
         return FindZone(timeZoneId);
     }
 
-    // Neispravna zona (npr. kad se uvede promjena u Postavkama) ne smije srušiti zahtjev (500):
+    // Postavke spremaju samo valjanu zonu (TimeZoneRules, D61), ali zona može postati neispravna
+    // izvana (ručni upis u bazu, drugi server bez te zone). To ne smije srušiti zahtjev (500):
     // zapisuje se upozorenje i koristi zadana zona.
     private TimeZoneInfo FindZone(string timeZoneId)
     {

@@ -7,6 +7,16 @@ export function removePrivateData(queryClient: QueryClient) {
 }
 
 /**
+ * Ponovno dohvaća privatne podatke koji su u cacheu (npr. nakon promjene vremenske zone, o kojoj
+ * ovise "danas", "kasni" i kalendar, D61); stanje sesije ne dira.
+ */
+export function refreshPrivateData(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({
+    predicate: (query) => query.queryKey[0] !== SESSION_SCOPE,
+  })
+}
+
+/**
  * Nakon prijave: prvo se brišu podaci eventualnog prethodnog korisnika (da ih novi ne vidi ni
  * na trenutak), pa se upisuje novi korisnik. GuestRoute tada preusmjerava u aplikaciju.
  */

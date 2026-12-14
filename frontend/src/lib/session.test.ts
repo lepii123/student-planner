@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { queryKeys } from './queryKeys'
-import { endSession, startSession } from './session'
+import { endSession, refreshPrivateData, startSession } from './session'
 
 const TASKS_KEY = ['tasks', 'list']
 
@@ -40,5 +40,18 @@ describe('endSession', () => {
     endSession(queryClient)
 
     expect(queryClient.getQueryCache().find({ queryKey: queryKeys.currentUser })).toBe(before)
+  })
+})
+
+describe('refreshPrivateData', () => {
+  it('označava privatne podatke zastarjelima, a sesiju ne dira', async () => {
+    const queryClient = clientWithPrivateData()
+
+    await refreshPrivateData(queryClient)
+
+    const cache = queryClient.getQueryCache()
+    expect(cache.find({ queryKey: TASKS_KEY })?.state.isInvalidated).toBe(true)
+    expect(cache.find({ queryKey: queryKeys.currentUser })?.state.isInvalidated).toBe(false)
+    expect(queryClient.getQueryData(TASKS_KEY)).toEqual(['zadatak prvog korisnika'])
   })
 })

@@ -107,6 +107,37 @@ public sealed class AuthService(
 
     public Task LogoutAsync() => signInManager.SignOutAsync();
 
+    /// <summary>
+    /// Mijenja ime i vremensku zonu prijavljenog korisnika (UserId iz claimsa, D61). Zona je već
+    /// provjerena (TimeZoneRules).
+    /// </summary>
+    public async Task<ProfileUpdateResult> UpdateProfileAsync(ClaimsPrincipal principal, UpdateProfileRequest request)
+    {
+        var user = await userManager.GetUserAsync(principal);
+        if (user is null)
+        {
+            return new ProfileUpdateResult(ProfileUpdateStatus.UserNotFound);
+        }
+
+        user.DisplayName = request.DisplayName.Trim();
+        user.TimeZoneId = request.TimeZoneId;
+
+        // UpdateAsync ne mijenja security stamp, pa korisnik ostaje prijavljen.
+        var result = await userManager.UpdateAsync(user);
+        // Dva istovremena spremanja (npr. dvije kartice): drugo ima zastarjeli ConcurrencyStamp.
+        if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+        {
+            return new ProfileUpdateResult(ProfileUpdateStatus.Conflict);
+        }
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                "Profile update failed: " + string.Join("; ", result.Errors.Select(e => e.Code)));
+        }
+
+        return new ProfileUpdateResult(ProfileUpdateStatus.Updated, ToMeResponse(user, await GetRoleAsync(user)));
+    }
+
     /// <summary>Korisnik iz kolačića (UserId iz claimsa), ili null ako u međuvremenu više ne postoji.</summary>
     public async Task<MeResponse?> GetCurrentUserAsync(ClaimsPrincipal principal)
     {

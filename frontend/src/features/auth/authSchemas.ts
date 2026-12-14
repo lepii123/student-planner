@@ -9,6 +9,13 @@ export const EMAIL_CHARACTERS_MESSAGE =
 export const PASSWORD_RULES_MESSAGE =
   'Lozinka mora imati najmanje 8 znakova, barem jedno slovo i jedan broj.'
 
+/** Ime korisnika: kod registracije i u profilu (backend: [Required, StringLength(100)]). */
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Upiši ime.')
+  .max(100, 'Ime može imati najviše 100 znakova.')
+
 /** Prijava: samo da polja nisu prazna; sve ostalo provjerava server. */
 export const loginSchema = z.object({
   email: z.string().trim().min(1, 'Upiši e-mail.'),
@@ -23,11 +30,7 @@ export type LoginValues = z.infer<typeof loginSchema>
  */
 export const registerSchema = z
   .object({
-    displayName: z
-      .string()
-      .trim()
-      .min(1, 'Upiši ime.')
-      .max(100, 'Ime može imati najviše 100 znakova.'),
+    displayName: displayNameSchema,
     email: z
       .string()
       .trim()

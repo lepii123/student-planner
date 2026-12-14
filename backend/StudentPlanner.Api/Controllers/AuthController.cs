@@ -7,7 +7,7 @@ using StudentPlanner.Api.Services;
 
 namespace StudentPlanner.Api.Controllers;
 
-/// <summary>Registracija, prijava, odjava i trenutni korisnik (PLAN 9.2, 10.1).</summary>
+/// <summary>Registracija, prijava, odjava, trenutni korisnik i profil (PLAN 9.2, 10.1, D61).</summary>
 [ApiController]
 [Route("api/v1/auth")]
 public sealed class AuthController(AuthService authService) : ControllerBase
@@ -101,5 +101,33 @@ public sealed class AuthController(AuthService authService) : ControllerBase
         }
 
         return Ok(user);
+    }
+
+    [HttpPut("me")]
+    [ProducesResponseType<MeResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<MeResponse>> UpdateMe(UpdateProfileRequest request)
+    {
+        if (!TimeZoneRules.IsValid(request.TimeZoneId))
+        {
+            // Isti oblik kao greške iz atributa: { errors: { "TimeZoneId": [ … ] } } (D19).
+            ModelState.AddModelError(nameof(UpdateProfileRequest.TimeZoneId), "Unknown IANA time zone.");
+            return ValidationProblem(ModelState);
+        }
+
+        // Atributi DTO-a provjeravaju se prije ovoga ([ApiController]), pa uz neispravno ime i zonu prvi
+        // odgovor javlja samo ime, kao i kod ostalih endpointa s provjerom u kodu (D61).
+        var result = await authService.UpdateProfileAsync(User, request);
+        return result.Status switch
+        {
+            ProfileUpdateStatus.Updated => Ok(result.User),
+            // Kao GET /auth/me: kolačić je valjan, ali korisnik više ne postoji.
+            ProfileUpdateStatus.UserNotFound => Problem(statusCode: StatusCodes.Status401Unauthorized),
+            _ => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                detail: "The profile was changed by another request."),
+        };
     }
 }

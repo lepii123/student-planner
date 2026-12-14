@@ -1,4 +1,4 @@
-import { apiGet, apiPost, ApiError } from '@/lib/apiClient'
+import { apiGet, apiPost, apiPut, ApiError } from '@/lib/apiClient'
 import type { Role } from './roles'
 
 /** Odgovor GET /auth/me, login i register (backend: Dtos/Auth/MeResponse.cs). */
@@ -13,6 +13,9 @@ export type CurrentUser = {
 export type LoginRequest = { email: string; password: string }
 
 export type RegisterRequest = { email: string; password: string; displayName: string }
+
+/** Tijelo PUT /auth/me (D61): samo ime i vremenska zona (IANA, npr. "Europe/Zagreb"). */
+export type UpdateProfileRequest = { displayName: string; timeZoneId: string }
 
 /** Trenutni korisnik, ili null ako nitko nije prijavljen (401 ovdje nije greška). */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
@@ -32,6 +35,10 @@ export function login(request: LoginRequest): Promise<CurrentUser> {
 
 export function register(request: RegisterRequest): Promise<CurrentUser> {
   return apiPost<CurrentUser>('/auth/register', request)
+}
+
+export function updateProfile(request: UpdateProfileRequest): Promise<CurrentUser> {
+  return apiPut<CurrentUser>('/auth/me', request)
 }
 
 export function logout(): Promise<void> {

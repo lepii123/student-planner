@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { FieldShell } from '@/components/shared/FieldShell'
 import {
   Select,
@@ -18,6 +19,8 @@ type SelectFieldProps = {
   hint?: string
   placeholder?: string
   disabled?: boolean
+  /** Ref izbornika, npr. field.ref iz react-hook-form, da greška sa servera može dobiti fokus. */
+  ref?: Ref<HTMLButtonElement>
 }
 
 /** Oznaka + izbornik (shadcn Select) + greška ili objašnjenje, povezani za čitače zaslona. */
@@ -31,11 +34,13 @@ export function SelectField({
   hint,
   placeholder = 'Odaberi',
   disabled,
+  ref,
 }: SelectFieldProps) {
   return (
     <FieldShell id={id} label={label} error={error} hint={hint}>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger
+          ref={ref}
           id={id}
           className="h-10 w-full"
           aria-invalid={error ? true : undefined}
