@@ -15,7 +15,8 @@ namespace StudentPlanner.Api.Integrations.GoogleCalendar;
 /// pa jedan služi cijeloj aplikaciji. Svaki poziv prema Googleu ima timeout 5 s (11.5).
 /// Googleove iznimke pretvara u GoogleCodeRejectedException / GoogleUnavailableException.
 /// </summary>
-public sealed class GoogleOAuthClient(IOptions<GoogleOptions> options) : IGoogleOAuthClient, IDisposable
+public sealed class GoogleOAuthClient(IOptions<GoogleOptions> options, ILogger<GoogleOAuthClient> logger)
+    : IGoogleOAuthClient, IDisposable
 {
     /// <summary>Samo čitanje kalendara — minimalna dozvola (PLAN 11.2).</summary>
     public static readonly string CalendarReadonlyScope = GoogleCalendarApi.Scope.CalendarReadonly;
@@ -74,6 +75,27 @@ public sealed class GoogleOAuthClient(IOptions<GoogleOptions> options) : IGoogle
         }
     }
 
+    public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        using var timeout = WithTimeout(cancellationToken);
+        try
+        {
+            await flow.Value.RevokeTokenAsync(FlowUserId, refreshToken, timeout.Token);
+        }
+        // Google je odgovorio 4xx (npr. invalid_token): token je već opozvan, istekao ili neispravan.
+        // Zapisuje se bez tokena, da se u logu vidi da opoziv nije napravljen.
+        catch (TokenResponseException ex) when (IsCodeRejected(ex.StatusCode))
+        {
+            logger.LogInformation(
+                "Google nije prihvatio opoziv ({StatusCode}, {Error}); token je vjerojatno već opozvan.",
+                (int?)ex.StatusCode, ex.Error?.Error);
+        }
+        catch (Exception ex) when (IsUnavailable(ex, cancellationToken))
+        {
+            throw new GoogleUnavailableException(ex);
+        }
+    }
+
     public void Dispose()
     {
         if (flow.IsValueCreated)
@@ -82,7 +104,7 @@ public sealed class GoogleOAuthClient(IOptions<GoogleOptions> options) : IGoogle
         }
     }
 
-    /// <summary>Odgovor tokenskog endpointa znači "kod ne valja", a ne "Google nedostupan".</summary>
+    /// <summary>Odgovor tokenskog endpointa znači "kod/token ne valja", a ne "Google nedostupan".</summary>
     public static bool IsCodeRejected(HttpStatusCode? statusCode) =>
         statusCode is null || ((int)statusCode < 500 && statusCode != HttpStatusCode.TooManyRequests);
 

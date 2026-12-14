@@ -55,6 +55,9 @@ dotnet run --launch-profile http
    - `error` — istekao ili neispravan pokušaj (npr. povezivanje dulje od 10 min); pokušati ponovno;
    - `unavailable` — Google ne odgovara ili `Google:*` postavke nisu upisane.
 
+   Stanje veze: `GET /api/v1/integrations/google`; odspajanje (opoziv tokena kod Googlea i brisanje
+   veze): `DELETE /api/v1/integrations/google` (D57).
+
 U načinu Testing Google poništava dozvolu nakon 7 dana; tada se ponovno poveže.
 
 **Rješavanje problema:** ako je ishod stalno `unavailable`, a postavke su upisane, pogledati log
@@ -110,7 +113,8 @@ zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3, i CRUD vlastitih događaja `/eve
 2. Kopirati `api-tests/.env.example` u `api-tests/.env` i upisati e-mail i lozinku računa kojim se
    prijavljuje u aplikaciju. `.env` je u `.gitignore`. Račun mora imati ulogu **Student** (obična
    registracija): zahtjevi „… as student (403)“ provjeravaju da Student ne smije u CMS ni u
-   upravljanje korisnicima.
+   upravljanje korisnicima. Mapa „8 Google“ taj račun **odspaja** od Googlea, pa za Bruno ne
+   koristiti račun koji si povezao s Google Calendarom.
 3. U [Brunu](https://www.usebruno.com) (*Open Collection* → mapa `api-tests`) odabrati okruženje
    `Local` i pokrenuti kolekciju (*Run*), ili iz terminala:
    ```powershell

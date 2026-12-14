@@ -63,6 +63,16 @@ public static class TestUsers
         return client;
     }
 
+    /// <summary>Kao LoggedInClientAsync, uz id korisnika (npr. za provjeru zapisa u bazi).</summary>
+    public static async Task<(HttpClient Client, string UserId)> LoggedInWithIdAsync(
+        ApiFactoryBase api, string role = Roles.Student)
+    {
+        var client = api.CreateApiClient();
+        var email = await CreateAsync(api.Services, role);
+        (await LoginAsync(client, email)).EnsureSuccessStatusCode();
+        return (client, await IdOfAsync(api.Services, email));
+    }
+
     private static async Task WithUserManagerAsync(IServiceProvider services, Func<UserManager<AppUser>, Task> action)
     {
         using var scope = services.CreateScope();

@@ -1,0 +1,22 @@
+meta {
+  name: Disconnect Google
+  type: http
+  seq: 2
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/integrations/google
+  body: none
+  auth: none
+}
+
+docs {
+  Odspajanje (D57): opoziva token kod Googlea (najbolji pokušaj) i briše vezu. Idempotentno — bez veze
+  isto 204. Pažnja: ako je Bruno račun povezan s Googleom, ovaj ga zahtjev odspoji (README).
+}
+
+tests {
+  test("204 bez tijela", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

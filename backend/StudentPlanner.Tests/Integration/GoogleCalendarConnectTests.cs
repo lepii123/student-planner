@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StudentPlanner.Api.Controllers;
@@ -19,13 +18,10 @@ public sealed class GoogleCalendarConnectTests(
     TestWebApplicationFactory factory,
     GoogleNotConfiguredFactory notConfiguredFactory) : IClassFixture<GoogleNotConfiguredFactory>
 {
-    private const string ConnectUrl = "/api/v1/integrations/google/connect";
-    private const string CallbackUrl = "/api/v1/integrations/google/callback";
-
     [Fact]
     public async Task Connect_WithoutLogin_Returns401()
     {
-        var response = await factory.CreateApiClient().GetAsync(ConnectUrl);
+        var response = await factory.CreateApiClient().GetAsync(GoogleApi.ConnectUrl);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -33,13 +29,13 @@ public sealed class GoogleCalendarConnectTests(
     [Fact]
     public async Task Connect_LoggedIn_RedirectsToGoogleAndSetsProtectedStateCookie()
     {
-        var (client, userId) = await LoggedInAsync();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
 
-        var response = await client.GetAsync(ConnectUrl);
+        var response = await client.GetAsync(GoogleApi.ConnectUrl);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith(FakeGoogleOAuthClient.AuthorizationEndpoint, response.Headers.Location!.ToString());
-        var state = StateOf(response);
+        var state = GoogleApi.StateOf(response);
 
         var cookie = StateCookieHeader(response);
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
@@ -54,14 +50,14 @@ public sealed class GoogleCalendarConnectTests(
     [Fact]
     public async Task Callback_Success_SavesEncryptedConnectionAndRedirectsConnected()
     {
-        var (client, userId) = await LoggedInAsync();
-        var code = UniqueCode();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
+        var code = GoogleApi.UniqueCode();
         var before = DateTime.UtcNow;
 
-        var response = await CallbackAsync(client, $"code={code}");
+        var response = await GoogleApi.CallbackAsync(client, $"code={code}");
 
         AssertRedirectsToSettings(response, "connected");
-        var connection = await ConnectionOfAsync(userId);
+        var connection = await GoogleApi.ConnectionOfAsync(factory.Services, userId);
         Assert.NotNull(connection);
         Assert.Equal(FakeGoogleOAuthClient.EmailFor(code), connection.GoogleEmail);
         Assert.Equal(GoogleConnectionStatus.Connected, connection.Status);
@@ -75,12 +71,12 @@ public sealed class GoogleCalendarConnectTests(
     [Fact]
     public async Task Callback_Reconnect_ReplacesExistingConnection()
     {
-        var (client, userId) = await LoggedInAsync();
-        await CallbackAsync(client, $"code={UniqueCode()}");
-        await ChangeConnectionAsync(userId, c => c.Status = GoogleConnectionStatus.NeedsReconnect);
-        var secondCode = UniqueCode();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
+        await GoogleApi.CallbackAsync(client, $"code={GoogleApi.UniqueCode()}");
+        await GoogleApi.ChangeConnectionAsync(factory.Services, userId, c => c.Status = GoogleConnectionStatus.NeedsReconnect);
+        var secondCode = GoogleApi.UniqueCode();
 
-        var response = await CallbackAsync(client, $"code={secondCode}");
+        var response = await GoogleApi.CallbackAsync(client, $"code={secondCode}");
 
         AssertRedirectsToSettings(response, "connected");
         using var scope = factory.Services.CreateScope();
@@ -95,52 +91,52 @@ public sealed class GoogleCalendarConnectTests(
     [Fact]
     public async Task Callback_WithoutStateCookie_RedirectsErrorAndSavesNothing()
     {
-        var (client, userId) = await LoggedInAsync();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
 
-        var response = await client.GetAsync($"{CallbackUrl}?code={UniqueCode()}&state=nesto");
+        var response = await client.GetAsync($"{GoogleApi.CallbackUrl}?code={GoogleApi.UniqueCode()}&state=nesto");
 
         AssertRedirectsToSettings(response, "error");
         Assert.False(response.Headers.Contains("Set-Cookie")); // nema kolačića, nema ni brisanja
-        Assert.Null(await ConnectionOfAsync(userId));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, userId));
     }
 
     [Fact]
     public async Task Callback_WithWrongState_RedirectsErrorAndSavesNothing()
     {
-        var (client, userId) = await LoggedInAsync();
-        await client.GetAsync(ConnectUrl); // postavlja pravi state u kolačić
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
+        await client.GetAsync(GoogleApi.ConnectUrl); // postavlja pravi state u kolačić
 
-        var response = await client.GetAsync($"{CallbackUrl}?code={UniqueCode()}&state=podmetnuti-state");
+        var response = await client.GetAsync($"{GoogleApi.CallbackUrl}?code={GoogleApi.UniqueCode()}&state=podmetnuti-state");
 
         AssertRedirectsToSettings(response, "error");
-        Assert.Null(await ConnectionOfAsync(userId));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, userId));
     }
 
     [Fact]
     public async Task Callback_AfterAnotherUserLoggedIn_RedirectsErrorAndConnectsNobody()
     {
         // Korisnik A krene povezivati, odjavi se, a u istom pregledniku se prijavi B (D56).
-        var (client, firstUserId) = await LoggedInAsync();
-        var state = StateOf(await client.GetAsync(ConnectUrl));
+        var (client, firstUserId) = await TestUsers.LoggedInWithIdAsync(factory);
+        var state = GoogleApi.StateOf(await client.GetAsync(GoogleApi.ConnectUrl));
         (await client.PostAsync("/api/v1/auth/logout", null)).EnsureSuccessStatusCode();
         var secondEmail = await TestUsers.CreateAsync(factory.Services, Roles.Student);
         (await TestUsers.LoginAsync(client, secondEmail)).EnsureSuccessStatusCode();
 
-        var response = await client.GetAsync($"{CallbackUrl}?code={UniqueCode()}&state={state}");
+        var response = await client.GetAsync($"{GoogleApi.CallbackUrl}?code={GoogleApi.UniqueCode()}&state={state}");
 
         AssertRedirectsToSettings(response, "error");
-        Assert.Null(await ConnectionOfAsync(firstUserId));
-        Assert.Null(await ConnectionOfAsync(await TestUsers.IdOfAsync(factory.Services, secondEmail)));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, firstUserId));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, await TestUsers.IdOfAsync(factory.Services, secondEmail)));
     }
 
     [Fact]
     public async Task Callback_StateIsSingleUse()
     {
-        var (client, _) = await LoggedInAsync();
-        var state = StateOf(await client.GetAsync(ConnectUrl));
+        var (client, _) = await TestUsers.LoggedInWithIdAsync(factory);
+        var state = GoogleApi.StateOf(await client.GetAsync(GoogleApi.ConnectUrl));
 
-        var first = await client.GetAsync($"{CallbackUrl}?code={UniqueCode()}&state={state}");
-        var second = await client.GetAsync($"{CallbackUrl}?code={UniqueCode()}&state={state}");
+        var first = await client.GetAsync($"{GoogleApi.CallbackUrl}?code={GoogleApi.UniqueCode()}&state={state}");
+        var second = await client.GetAsync($"{GoogleApi.CallbackUrl}?code={GoogleApi.UniqueCode()}&state={state}");
 
         AssertRedirectsToSettings(first, "connected");
         // Prvi callback briše kolačić (istekao u prošlosti, ista putanja kao pri postavljanju).
@@ -153,24 +149,24 @@ public sealed class GoogleCalendarConnectTests(
     [Fact]
     public async Task Callback_WhenUserDeniedAccess_RedirectsDenied()
     {
-        var (client, userId) = await LoggedInAsync();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
 
         // Ovako se Google vraća kad korisnik klikne "Odustani".
-        var response = await CallbackAsync(client, "error=access_denied");
+        var response = await GoogleApi.CallbackAsync(client, "error=access_denied");
 
         AssertRedirectsToSettings(response, "denied");
-        Assert.Null(await ConnectionOfAsync(userId));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, userId));
     }
 
     [Fact]
     public async Task Callback_WhenCalendarScopeUnchecked_RedirectsDeniedAndSavesNothing()
     {
-        var (client, userId) = await LoggedInAsync();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
 
-        var response = await CallbackAsync(client, $"code={FakeGoogleOAuthClient.NoCalendarScope}");
+        var response = await GoogleApi.CallbackAsync(client, $"code={FakeGoogleOAuthClient.NoCalendarScope}");
 
         AssertRedirectsToSettings(response, "denied");
-        Assert.Null(await ConnectionOfAsync(userId));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, userId));
     }
 
     [Theory]
@@ -181,12 +177,12 @@ public sealed class GoogleCalendarConnectTests(
     [InlineData("code=" + FakeGoogleOAuthClient.HugeRefreshToken)] // baza odbije spremanje: preusmjeravanje, ne sirovi 500
     public async Task Callback_FailedFlow_RedirectsErrorAndSavesNothing(string query)
     {
-        var (client, userId) = await LoggedInAsync();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
 
-        var response = await CallbackAsync(client, query);
+        var response = await GoogleApi.CallbackAsync(client, query);
 
         AssertRedirectsToSettings(response, "error");
-        Assert.Null(await ConnectionOfAsync(userId));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, userId));
     }
 
     [Theory]
@@ -194,18 +190,18 @@ public sealed class GoogleCalendarConnectTests(
     [InlineData(FakeGoogleOAuthClient.EmailDown)]   // dohvat e-maila
     public async Task Callback_WhenGoogleUnavailable_RedirectsUnavailableAndSavesNothing(string code)
     {
-        var (client, userId) = await LoggedInAsync();
+        var (client, userId) = await TestUsers.LoggedInWithIdAsync(factory);
 
-        var response = await CallbackAsync(client, $"code={code}");
+        var response = await GoogleApi.CallbackAsync(client, $"code={code}");
 
         AssertRedirectsToSettings(response, "unavailable");
-        Assert.Null(await ConnectionOfAsync(userId));
+        Assert.Null(await GoogleApi.ConnectionOfAsync(factory.Services, userId));
     }
 
     [Fact]
     public async Task Callback_WithoutLogin_Returns401()
     {
-        var response = await factory.CreateApiClient().GetAsync($"{CallbackUrl}?code=abc&state=nesto");
+        var response = await factory.CreateApiClient().GetAsync($"{GoogleApi.CallbackUrl}?code=abc&state=nesto");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -215,7 +211,7 @@ public sealed class GoogleCalendarConnectTests(
     {
         var client = await TestUsers.LoggedInClientAsync(notConfiguredFactory);
 
-        var response = await client.GetAsync(ConnectUrl);
+        var response = await client.GetAsync(GoogleApi.ConnectUrl);
 
         AssertRedirectsToSettings(response, "unavailable");
         Assert.False(response.Headers.Contains("Set-Cookie"));
@@ -226,31 +222,10 @@ public sealed class GoogleCalendarConnectTests(
     {
         var client = await TestUsers.LoggedInClientAsync(notConfiguredFactory);
 
-        var response = await client.GetAsync($"{CallbackUrl}?code=abc&state=nesto");
+        var response = await client.GetAsync($"{GoogleApi.CallbackUrl}?code=abc&state=nesto");
 
         AssertRedirectsToSettings(response, "unavailable");
     }
-
-    private async Task<(HttpClient Client, string UserId)> LoggedInAsync()
-    {
-        var client = factory.CreateApiClient();
-        var email = await TestUsers.CreateAsync(factory.Services, Roles.Student);
-        (await TestUsers.LoginAsync(client, email)).EnsureSuccessStatusCode();
-        return (client, await TestUsers.IdOfAsync(factory.Services, email));
-    }
-
-    /// <summary>Prolazi connect pa callback s pravim state-om i dodatnim parametrima.</summary>
-    private static async Task<HttpResponseMessage> CallbackAsync(HttpClient client, string query)
-    {
-        var state = StateOf(await client.GetAsync(ConnectUrl));
-        var separator = query.Length == 0 ? "" : "&";
-        return await client.GetAsync($"{CallbackUrl}?{query}{separator}state={state}");
-    }
-
-    private static string StateOf(HttpResponseMessage connectResponse) =>
-        QueryHelpers.ParseQuery(connectResponse.Headers.Location!.Query)["state"].ToString();
-
-    private static string UniqueCode() => $"ok-{Guid.NewGuid():N}";
 
     private static void AssertRedirectsToSettings(HttpResponseMessage response, string outcome)
     {
@@ -263,19 +238,4 @@ public sealed class GoogleCalendarConnectTests(
             .Single(header => header.StartsWith(GoogleCalendarController.StateCookieName + "=", StringComparison.Ordinal));
 
     private GoogleTokenProtector Protector() => factory.Services.GetRequiredService<GoogleTokenProtector>();
-
-    private async Task<GoogleCalendarConnection?> ConnectionOfAsync(string userId)
-    {
-        using var scope = factory.Services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<AppDbContext>()
-            .GoogleCalendarConnections.AsNoTracking().SingleOrDefaultAsync(c => c.UserId == userId);
-    }
-
-    private async Task ChangeConnectionAsync(string userId, Action<GoogleCalendarConnection> change)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        change(await db.GoogleCalendarConnections.SingleAsync(c => c.UserId == userId));
-        await db.SaveChangesAsync();
-    }
 }

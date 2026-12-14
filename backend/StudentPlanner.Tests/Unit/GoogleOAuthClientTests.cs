@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using StudentPlanner.Api.Configuration;
 using StudentPlanner.Api.Integrations.GoogleCalendar;
@@ -24,7 +25,7 @@ public sealed class GoogleOAuthClientTests
             ClientId = ClientId,
             ClientSecret = "secret",
             RedirectUri = RedirectUri,
-        }));
+        }), NullLogger<GoogleOAuthClient>.Instance);
 
         var url = client.BuildAuthorizationUrl("moj-state");
 

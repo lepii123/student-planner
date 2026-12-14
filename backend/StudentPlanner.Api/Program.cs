@@ -85,6 +85,7 @@ builder.Services.AddSingleton<IGoogleOAuthClient, GoogleOAuthClient>(); // jedan
 builder.Services.AddSingleton<GoogleOAuthState>();
 builder.Services.AddSingleton<GoogleTokenProtector>();
 builder.Services.AddScoped<GoogleConnectionService>();
+builder.Services.AddScoped<GoogleConnectionStatusService>();
 
 // ProblemDetails (RFC 9457) kao jedini oblik greške u API-ju.
 builder.Services.AddProblemDetails(options =>

@@ -1,0 +1,19 @@
+meta {
+  name: Google status after disconnect
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/integrations/google
+  body: none
+  auth: none
+}
+
+tests {
+  test("nakon odspajanja notConnected", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("notConnected");
+    expect(res.getBody().googleEmail).to.equal(null);
+  });
+}

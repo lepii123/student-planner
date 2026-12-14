@@ -1,0 +1,29 @@
+meta {
+  name: Google status
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/integrations/google
+  body: none
+  auth: none
+}
+
+docs {
+  Stanje Google veze prijavljenog korisnika (D57). Bez veze je 200 sa status "notConnected" (ne 404),
+  a "configured" kaže ima li server Google postavke. Povezivanje (connect/callback) je tok u pregledniku
+  i ne testira se ovdje (README, Google Calendar).
+}
+
+tests {
+  test("200 JSON sa stanjem veze", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.contain("application/json");
+    const body = res.getBody();
+    expect(["notConnected", "connected", "needsReconnect"]).to.include(body.status);
+    expect(body).to.have.property("googleEmail");
+    expect(body).to.have.property("connectedAtUtc");
+    expect(body.configured).to.be.a("boolean");
+  });
+}

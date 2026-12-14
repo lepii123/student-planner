@@ -1,20 +1,42 @@
 using Microsoft.AspNetCore.Mvc;
+using StudentPlanner.Api.Dtos.Integrations;
 using StudentPlanner.Api.Integrations.GoogleCalendar;
 
 namespace StudentPlanner.Api.Controllers;
 
 /// <summary>
-/// Povezivanje s Google Calendarom (PLAN 9.2, 11.4). connect i callback su navigacija preglednika
+/// Google Calendar veza (PLAN 9.2, 11.4): stanje i odspajanje (JSON, D57) te povezivanje.
+/// connect i callback su navigacija preglednika
 /// (ne fetch), pa ne vraćaju JSON nego preusmjeravaju: connect na Google, callback na
 /// /app/settings?google=&lt;ishod&gt;, gdje poruku prikazuje frontend (D56). Neprijavljeni dobiva 401
 /// (globalni [Authorize]). Callback je GET bez X-Requested-With (10.1); štiti ga jednokratni state.
 /// </summary>
 [Route("api/v1/integrations/google")]
-public sealed class GoogleCalendarController(GoogleConnectionService connections) : ApiControllerBase
+public sealed class GoogleCalendarController(
+    GoogleConnectionService connections,
+    GoogleConnectionStatusService status) : ApiControllerBase
 {
     public const string StateCookieName = "StudentPlanner.GoogleState";
     public const string SettingsPath = "/app/settings";
     private const string StateCookiePath = "/api/v1/integrations/google";
+
+    /// <summary>Stanje veze prijavljenog korisnika; bez veze 200 s "notConnected" (D57).</summary>
+    [HttpGet]
+    [ProducesResponseType<GoogleConnectionResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    public async Task<ActionResult<GoogleConnectionResponse>> Get(CancellationToken cancellationToken) =>
+        Ok(await status.GetStatusAsync(UserId, cancellationToken));
+
+    /// <summary>Odspaja: opoziva token kod Googlea (najbolji pokušaj) i briše vezu; bez veze isto 204 (D57).</summary>
+    [HttpDelete]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    public async Task<IActionResult> Delete(CancellationToken cancellationToken)
+    {
+        await status.DisconnectAsync(UserId, cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>Sprema state u kratkotrajni kolačić i preusmjerava na Googleovu prijavu.</summary>
     [HttpGet("connect")]

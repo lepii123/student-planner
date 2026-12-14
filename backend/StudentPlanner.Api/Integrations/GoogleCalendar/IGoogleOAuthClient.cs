@@ -20,4 +20,11 @@ public interface IGoogleOAuthClient
     /// Baca GoogleUnavailableException.
     /// </summary>
     Task<string> GetAccountEmailAsync(string accessToken, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opoziva refresh token (i time dozvolu aplikacije) kod Googlea. Token koji Google više ne
+    /// prepoznaje (već opozvan ili istekao) nije greška — cilj je postignut.
+    /// Baca GoogleUnavailableException.
+    /// </summary>
+    Task RevokeAsync(string refreshToken, CancellationToken cancellationToken);
 }
