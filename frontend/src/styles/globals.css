@@ -26,6 +26,7 @@
   --color-chart-1: var(--chart-1);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -73,6 +74,8 @@
   --destructive: #c9353b;
   --success: #1f7a53;
   --success-foreground: #ffffff;
+  /* Upozorenje (žuto, 11.5): tamni jantar kao tekst na svijetloj podlozi bg-warning/10, kontrast ≥ 4.5:1. */
+  --warning: #8a5a00;
   --border: #e6e7f1;
   --input: #e6e7f1;
   --ring: #6c5dd3;

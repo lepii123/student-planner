@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck } from 'lucide-react'
+import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -6,21 +6,25 @@ import { cn } from '@/lib/utils'
 export type Notice = { variant: 'error' | 'success'; text: string }
 
 type FormAlertProps = {
-  variant: Notice['variant']
+  /** `warning`: žuto upozorenje o stanju (npr. Google veza treba ponovno povezivanje, D59). */
+  variant: Notice['variant'] | 'warning'
   children: ReactNode
+}
+
+const STYLES = {
+  error: { icon: CircleAlert, className: 'bg-destructive/10 text-destructive' },
+  success: { icon: CircleCheck, className: 'bg-success/10 text-success' },
+  warning: { icon: TriangleAlert, className: 'bg-warning/10 text-warning' },
 }
 
 /** Poruka za cijelu formu (npr. "Pogrešan e-mail ili lozinka", "Račun je napravljen"). */
 export function FormAlert({ variant, children }: FormAlertProps) {
-  const Icon = variant === 'error' ? CircleAlert : CircleCheck
+  const { icon: Icon, className } = STYLES[variant]
 
   return (
     <p
       role={variant === 'error' ? 'alert' : 'status'}
-      className={cn(
-        'flex items-start gap-2 rounded-lg px-3 py-2 text-sm',
-        variant === 'error' ? 'bg-destructive/10 text-destructive' : 'bg-success/10 text-success',
-      )}
+      className={cn('flex items-start gap-2 rounded-lg px-3 py-2 text-sm', className)}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>{children}</span>

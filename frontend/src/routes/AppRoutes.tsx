@@ -1,5 +1,4 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
-import { ComingSoonPage } from '@/components/shared/ComingSoonPage'
 import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
@@ -10,6 +9,7 @@ import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
 import { GradesPage } from '@/features/grades/GradesPage'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { SemestersPage } from '@/features/semesters/SemestersPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage'
 import { TasksPage } from '@/features/tasks/TasksPage'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -69,7 +69,7 @@ export function AppRoutes() {
             <Route path="/app/grades" element={<GradesPage />} />
             <Route path="/app/announcements" element={<AnnouncementsPage />} />
             <Route path="/app/announcements/:slug" element={<AnnouncementDetailPage />} />
-            <Route path="/app/settings" element={<ComingSoonPage title="Postavke" />} />
+            <Route path="/app/settings" element={<SettingsPage />} />
 
             <Route element={<RoleRoute roles={[Roles.Editor, Roles.Admin]} />}>
               <Route
