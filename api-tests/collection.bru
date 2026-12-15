@@ -11,8 +11,10 @@ docs {
 
   1. Pokreni backend: `cd backend/StudentPlanner.Api && dotnet run --launch-profile http`.
   2. Kopiraj `.env.example` u `.env` i upiši e-mail i lozinku računa kojim se prijavljuješ u
-     aplikaciju. `.env` je u `.gitignore`. Zahtjevi stvaraju i brišu jedan zadatak i jedan
-     događaj na tom računu.
+     aplikaciju. `.env` je u `.gitignore`. Račun mora imati ulogu Student (mape 6 i 7 provjeravaju
+     403) i ne smije biti povezan s Googleom, jer ga mapa `8 Google` odspaja. Svaka mapa obriše
+     ono što je stvorila: zadatak (`2 Tasks`), događaj (`4 Calendar`), semestar s kolegijem
+     (`5 Grades`).
   3. U Brunu: Open Collection → mapa `api-tests`, okruženje `Local`, pa Run (ili zahtjev po zahtjev).
 
   Header `X-Requested-With` je postavljen za cijelu kolekciju (CSRF zaštita, PLAN 10.1).
