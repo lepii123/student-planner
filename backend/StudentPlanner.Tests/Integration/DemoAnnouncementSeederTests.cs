@@ -9,12 +9,11 @@ namespace StudentPlanner.Tests.Integration;
 [Collection(IntegrationCollection.Name)]
 public sealed class DemoAnnouncementSeederTests(TestWebApplicationFactory factory)
 {
-    private const string DemoPassword = "demo1234";
 
     [Fact]
     public async Task Seed_CreatesPublishedAndDraft_Once()
     {
-        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
+        await DemoUserSeeder.SeedAsync(factory.Services, TestUsers.Password);
 
         var first = await DemoAnnouncementSeeder.SeedAsync(factory.Services);
         var second = await DemoAnnouncementSeeder.SeedAsync(factory.Services); // Urednik već ima obavijesti

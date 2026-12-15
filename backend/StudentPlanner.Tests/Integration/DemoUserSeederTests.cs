@@ -12,13 +12,12 @@ namespace StudentPlanner.Tests.Integration;
 [Collection(IntegrationCollection.Name)]
 public sealed class DemoUserSeederTests(TestWebApplicationFactory factory)
 {
-    private const string DemoPassword = "demo1234";
 
     [Fact]
     public async Task Seed_CreatesThreeUsersWithRoles_AndIsIdempotent()
     {
-        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
-        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword); // drugi put ne smije ništa duplicirati
+        await DemoUserSeeder.SeedAsync(factory.Services, TestUsers.Password);
+        await DemoUserSeeder.SeedAsync(factory.Services, TestUsers.Password); // drugi put ne smije ništa duplicirati
 
         using var scope = factory.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -36,7 +35,7 @@ public sealed class DemoUserSeederTests(TestWebApplicationFactory factory)
     [Fact]
     public async Task ListedStudents_AreStudentsWithoutPassword_OneDeactivated()
     {
-        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
+        await DemoUserSeeder.SeedAsync(factory.Services, TestUsers.Password);
 
         using var scope = factory.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -54,10 +53,10 @@ public sealed class DemoUserSeederTests(TestWebApplicationFactory factory)
     [Fact]
     public async Task ListedStudent_CannotLogIn()
     {
-        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
+        await DemoUserSeeder.SeedAsync(factory.Services, TestUsers.Password);
         var client = factory.CreateApiClient();
 
-        var response = await TestUsers.LoginAsync(client, DemoUserSeeder.ListedStudents[0].Email, DemoPassword);
+        var response = await TestUsers.LoginAsync(client, DemoUserSeeder.ListedStudents[0].Email, TestUsers.Password);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -65,10 +64,10 @@ public sealed class DemoUserSeederTests(TestWebApplicationFactory factory)
     [Fact]
     public async Task SeededAdmin_CanLogIn()
     {
-        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
+        await DemoUserSeeder.SeedAsync(factory.Services, TestUsers.Password);
         var client = factory.CreateApiClient();
 
-        var response = await TestUsers.LoginAsync(client, "admin@studentplanner.hr", DemoPassword);
+        var response = await TestUsers.LoginAsync(client, "admin@studentplanner.hr", TestUsers.Password);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var user = await response.Content.ReadFromJsonAsync<MeResponse>();

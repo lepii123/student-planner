@@ -12,8 +12,9 @@ Samostalni projekt za kolegij *Napredno web projektiranje web servisa*.
 
 ## Dokumentacija
 - [Plan projekta](docs/PLAN.md)
+- [API dokumentacija](docs/api/README.md) — svi endpointi s ovlastima, primjerima i greškama
 - [ER dijagram baze](docs/er-diagram.md)
-- [Testiranje](docs/testing.md) — automatski testovi, Bruno i ručni prolaz
+- [Testiranje](docs/testing.md) — automatski testovi, Bruno, ručni prolaz i scenariji iz uputa
 
 ## Pokretanje
 
@@ -184,8 +185,8 @@ mysql -u studentplanner -p studentplanner -e "source database/studentplanner.sql
 - Imena tablica u dumpu su malim slovima (MySQL na Windowsima, `lower_case_table_names=1`), pa je
   dump za MySQL na Windowsima, gdje imena tablica ne razlikuju velika i mala slova.
 - `dotnet ef database update` nakon uvoza ne radi ništa (migracije su već zapisane u dumpu).
-- Demo računi iz dumpa imaju **javnu** lozinku `demo1234` (samo za predaju i demo, nikad za stvarne
-  podatke). Ako je u user-secrets `DemoUsers:Password` drukčija, vrijedi lozinka iz dumpa, jer seed ne
+- Lozinka demo računa iz dumpa **nije u repozitoriju**: predaje se kroz LMS, u `.txt` datoteci s
+  poveznicama (upute profesora). Ako je u user-secrets `DemoUsers:Password` drukčija, vrijedi lozinka iz dumpa, jer seed ne
   mijenja postojeće račune.
 - Datumi demo podataka su **zamrznuti na dan dumpa** (rokovi više nisu relativni na današnji dan, pa s
   vremenom sve „kasni“). Za svježe podatke obrisati demo studenta i ponovno pokrenuti backend (vidi

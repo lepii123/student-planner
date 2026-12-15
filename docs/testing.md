@@ -8,11 +8,11 @@ pisani uz svaki feature, ne na kraju.
 
 | Vrsta | Alat | Gdje | Broj (prosinac 2026.) |
 |---|---|---|---|
-| Unit (backend) — pravila bez baze i HTTP-a | xUnit | `backend/StudentPlanner.Tests/Unit/` | 283 testa, 22 klase |
-| Integracijski (backend) — endpointi s pravom bazom | xUnit + `WebApplicationFactory` | `backend/StudentPlanner.Tests/Integration/` | 453 testa, 46 klasa |
-| Unit (frontend) — čiste pomoćne funkcije | Vitest | uz datoteku, `*.test.ts` u `frontend/src/` | 418 testova, 47 datoteka |
-| API (ručno ili CLI) | Bruno | `api-tests/` | 36 zahtjeva, 9 mapa |
-| Ručni prolaz u pregledniku | — | [Ručni testovi](#ručni-testovi) | 65 stavki + 24 provjere rezolucije |
+| Unit (backend) — pravila bez baze i HTTP-a | xUnit | `backend/StudentPlanner.Tests/Unit/` | 287 testova, 22 klase |
+| Integracijski (backend) — endpointi s pravom bazom | xUnit + `WebApplicationFactory` | `backend/StudentPlanner.Tests/Integration/` | 473 testa, 49 klasa |
+| Unit (frontend) — čiste pomoćne funkcije | Vitest | uz datoteku, `*.test.ts` u `frontend/src/` | 442 testa, 50 datoteka |
+| API (ručno ili CLI) | Bruno | `api-tests/` | 38 zahtjeva, 9 mapa |
+| Ručni prolaz u pregledniku | — | [Ručni testovi](#ručni-testovi) | 73 stavke + 24 provjere rezolucije |
 
 Broj testova xUnit računa po slučaju (svaki `InlineData` u `[Theory]` je jedan test). Komponente
 Reacta se ne testiraju automatski (PLAN 12.2): cilj je da su pravila iz poglavlja 7 i sigurnost
@@ -97,6 +97,30 @@ npx @usebruno/cli run --env Local
 | Google OAuth: `state` vezan uz korisnika, istek, tuđi ili ponovljeni `state` | `GoogleOAuthStateTests`, `GoogleCalendarConnectTests` |
 | Greške bez internih detalja (baza nedostupna → `503` bez poruke drivera) | `HealthEndpointTests` |
 | React fallback ne vraća HTML za `/api` i `/uploads` | `SpaHostingTests` |
+
+## Scenariji iz uputa
+
+Minimalni scenariji iz profesorovih uputa (poglavlje 13), s očekivanim i dobivenim rezultatom.
+Automatski testovi su zadnji put pokrenuti 16. 12. 2026. (svi prolaze), a ručni prolaz napravljen je
+15. 12. 2026.; stavke dodane uz D64 i D65 provjerene su uz svoj commit (vidi [Zapisnik prolaza](#zapisnik-prolaza)). Opis API-ja: [api/README.md](api/README.md).
+
+| # | Scenarij | Očekivano | Dobiveno | Gdje je provjereno |
+|---|---|---|---|---|
+| 1 | Registracija s valjanim i nevaljanim podacima | Valjani → `201`, uloga Student, prijava vodi na dashboard; nevaljani (e-mail, lozinka < 8 ili bez slova/broja, prazno ime) → `400` uz polje, hrvatska poruka uz polje | Kao očekivano | `AuthEndpointsTests` (`Register_WithValidData…`, `Register_WithWeakPassword…`, `Register_WithInvalidEmail…`, `Register_WithoutDisplayName…`); ručno: Javni dio |
+| 2 | Registracija već postojeće e-mail adrese | `409`, poruka da je e-mail zauzet; ni istodobni zahtjevi ne stvaraju dva računa | Kao očekivano | `Register_WithTakenEmail_Returns409`, `Register_SameEmailConcurrently…`; ručno: Javni dio |
+| 3 | Prijava s ispravnom i pogrešnom lozinkom | Ispravna → `200` i kolačić; pogrešna → `401` s istom porukom kao nepostojeći račun; 5 krivih → `429` (zaključano 5 min) | Kao očekivano | `Login_WithCorrectPassword…`, `Login_WithWrongPassword_Returns401`, `LoginLockoutTests`; Bruno `1 Auth/Login`; ručno: Javni dio |
+| 4 | Pristup administraciji bez prijave | API → `401` ProblemDetails (ne preusmjeravanje); preglednik → stranica prijave | Kao očekivano | `RoleAuthorizationTests` (`AdminEndpoint_WithoutLogin_Returns401`), `AdminUserEndpointsTests.Anonymous_Returns401`; ručno: Javni dio |
+| 5 | Pokušaj urednika da mijenja tuđu vijest | Čitanje dopušteno; izmjena, objava, povlačenje, brisanje i slika → `403`; u sučelju samo pregled i objašnjenje | Kao očekivano | `AnnouncementOwnershipTests` (`OtherEditor_CanRead_ButEveryChangeReturns403`); ručno: Urednik |
+| 6 | Pokušaj korisnika da promijeni vlastitu ulogu | Student/Urednik → `403` na `/admin/users`; Admin na sebi → `409`, u sučelju vlastiti red nema izbornika | Kao očekivano | `AdminUserEndpointsTests` (`NotAdmin_Returns403`, `ChangeRole_Self_Returns409`); Bruno `7 Admin users/Change role as student (403)`; ručno: Admin |
+| 7 | Stvaranje, uređivanje, objavljivanje i brisanje vijesti | Nova = skica (`201`), izmjena `200`, objava/povlačenje `200` (nedopušten prijelaz `409`), brisanje `204` | Kao očekivano | `AdminAnnouncementEndpointsTests` (`Create_DraftWithSlugAndAuthor`, `StatusTransitions…`), `AnnouncementOwnershipTests.Admin_CanChangeAndDelete_EditorsAnnouncement` (izmjena `200`, brisanje `204`); ručno: Urednik |
+| 8 | Pokušaj javnog dohvata neobjavljene vijesti | Skica i povučena se ne vide na popisu, a po slugu → `404` | Kao očekivano | `AnnouncementEndpointsTests` (`Student_SeesOnlyPublished_ThenNotAfterWithdraw`, `GetBySlug_Unknown_Returns404`); Bruno `6 Announcements/Get announcement (unknown 404)` |
+| 9 | Pretraživanje bez pronađenih rezultata | `200` s praznim popisom; sučelje „Nema rezultata pretrage“ (obavijesti), „Nema zadataka za ove filtre“ (zadaci) | Kao očekivano | `AnnouncementSearchTests.Search_NoMatch_ReturnsEmptyPage`; Bruno `6 Announcements/Search announcements (no results)`; ručno: Student, Urednik |
+| 10 | API zahtjev s nevaljanim podacima | `400` ValidationProblem s greškom za svako polje (i JSON Schema za `POST /tasks`) | Kao očekivano | `TaskSchemaTests`, `TaskEndpointsTests` (`Create_WithoutRequiredFields…`); Bruno `2 Tasks/Create task (invalid - schema)`, `4 Calendar/Create event (invalid)`, `5 Grades/Set grade (invalid)` |
+| 11 | API zahtjev bez potrebnih ovlasti | Neprijavljen → `401`; Student na `/admin/*` → `403`; Urednik na kategorijama i korisnicima → `403` | Kao očekivano | `RoleAuthorizationTests`, `AdminAnnouncementEndpointsTests.AsStudent_Returns403…`, `AnnouncementCategoryEndpointsTests`; Bruno `6 Announcements/* (403)`, `7 Admin users/* (403)` |
+| 12 | Dohvat nepostojećeg zapisa | `404` ProblemDetails; tuđi zapis isto `404` (ne otkriva se da postoji); sučelje „Zadatak ne postoji“ | Kao očekivano | `TaskEndpointsTests.Delete_Returns204_ThenGetReturns404`, `*OwnershipTests`, `AdminUserEndpointsTests.Nonexistent_Returns404`; ručno: Zaštita u pregledniku |
+| 13 | Nedostupnost vanjskog API-ja | Google ne radi → kalendar i dalje radi, `sources.google = "unavailable"`, poruka iznad kalendara; opozvana dozvola → `needsReconnect` | Kao očekivano | `CalendarGoogleTests` (`GoogleFailure_CalendarStillWorks…`, `RevokedToken_Marks…NeedsReconnect`); ručno: Greške |
+| 14 | Prijenos nedopuštene datoteke | Druga vrsta (npr. tekst preimenovan u `.png`) ili > 2 MB → `400`, ništa se ne sprema; Student → `403` | Kao očekivano | `AdminAnnouncementImageEndpointsTests` (`Upload_NotAllowedContent…`, `Upload_ExactlyMaxSize_Ok_OneByteMore_Returns400`, `Upload_Student_Returns403`); Bruno `6 Announcements/Upload image as student (403)`; ručno: Urednik |
+| 15 | Prikaz aplikacije na mobilnom uređaju | Nije u opsegu: aplikacija je namjerno samo za desktop (PLAN 2.3, D9); ciljana širina 1280 px i više | Nije testirano (izvan opsega) | Provjerene desktop rezolucije: [Rezolucije](#rezolucije) |
 
 ## Bruno
 
@@ -280,6 +304,7 @@ dijalozi stanu, tekst nije odrezan.
 | Datum | Tko | Commit (`git log -1 --oneline`) | Rezultat |
 |---|---|---|---|
 | 15. 12. 2026. | Domagoj Lepen | `835a6f7 fix(calendar): dnevni prikaz (O8)` | Sve stavke prolaze; jedan nađeni problem (#1) popravljen prije kraja prolaza |
+| 16. 12. 2026. | Domagoj Lepen | `c19360a` (D64), `c54dd8b` (D65) | Dopunske stavke: pretraga i ovlasti obavijesti (D64), promjena lozinke (D65) prolaze; `/about` i vrijeme dohvata Googlea još neoznačeni |
 
 ### Nađeni problemi
 

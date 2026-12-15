@@ -15,19 +15,18 @@ namespace StudentPlanner.Tests.Integration;
 [Collection(IntegrationCollection.Name)]
 public sealed class DemoDataSeederTests(TestWebApplicationFactory factory)
 {
-    private const string DemoPassword = "demo1234";
 
     [Fact]
     public async Task Seed_CreatesSemestersCoursesScheduleAndTasks_Once()
     {
-        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
+        await DemoUserSeeder.SeedAsync(factory.Services, TestUsers.Password);
 
         await DemoDataSeeder.SeedAsync(factory.Services);
         var second = await DemoDataSeeder.SeedAsync(factory.Services); // već ima semestre
 
         Assert.False(second);
         var client = factory.CreateApiClient();
-        await TestUsers.LoginAsync(client, DemoDataSeeder.StudentEmail, DemoPassword);
+        await TestUsers.LoginAsync(client, DemoDataSeeder.StudentEmail, TestUsers.Password);
 
         var semesters = (await client.GetFromJsonAsync<List<SemesterResponse>>("/api/v1/semesters"))!;
         Assert.Equal(
