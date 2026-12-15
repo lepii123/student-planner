@@ -26,7 +26,7 @@ const PLUGINS = [timeGridPlugin, dayGridPlugin, interactionPlugin]
 const HEADER_TOOLBAR = {
   left: 'prev,next today',
   center: 'title',
-  right: 'timeGridWeek,dayGridMonth',
+  right: 'timeGridDay,timeGridWeek,dayGridMonth', // dan, tjedan, mjesec (O8); natpisi iz hr lokala
 }
 /** Stranica zadatka ili kolegija otvorena iz kalendara vraća se ovamo (BackLink). */
 const BACK_TO_CALENDAR = backState('/app/calendar', 'Kalendar')
@@ -135,6 +135,8 @@ export function CalendarPage() {
           firstDay={1}
           initialView="timeGridWeek"
           headerToolbar={HEADER_TOOLBAR}
+          navLinks // klik na datum u zaglavlju tjedna ili na broj dana u mjesecu otvara taj dan
+          navLinkDayClick="timeGridDay"
           height="calc(100vh - 13rem)"
           scrollTime="07:00:00"
           nowIndicator
