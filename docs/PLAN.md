@@ -196,7 +196,7 @@ student-planner/
 │
 ├── docs/
 │   ├── PLAN.md                   # OVAJ DOKUMENT
-│   ├── er-diagram.png
+│   ├── er-diagram.md             # ER dijagram (Mermaid, iz EF snapshota)
 │   ├── testing.md                # što je testirano i kako
 │   └── screenshots/              # slike za predaju
 │
@@ -446,6 +446,7 @@ povijesti statusa (odluka D15).
 
 Trenuci u vremenu spremaju se u **UTC** (`...AtUtc`). Rokovi i raspored spremaju se kao
 **lokalni datum/vrijeme** (vidi 7.1 i 7.5). API koristi ISO 8601.
+Stvarne tablice, veze i ponašanje pri brisanju nacrtani su u [ER dijagramu](er-diagram.md) (Faza 7, 7.5).
 
 ### 8.1 Entiteti
 
@@ -1207,6 +1208,7 @@ Faza se radi u sedam koraka; korak s promjenom koda ima svoje testove i commit (
    7.2; svaki nađeni problem je zaseban mali `fix(...)` commit.
 5. **7.5 Dokumentacija:** ER dijagram u `docs/` (Mermaid) i `docs/testing.md` (strategija iz
    12.2, pokretanje testova, sigurnosni testovi iz 10.4 s nazivima test klasa, Bruno).
+   *Napravljeno:* [`docs/er-diagram.md`](er-diagram.md), [`docs/testing.md`](testing.md).
 6. **7.6 SQL dump:** iz **čiste baze** (migracije + demo podaci), nikad iz razvojne baze (u njoj
    su stvarni računi i Google token), format kao u profesorovom primjeru:
    `mysqldump -u studentplanner -p --routines --no-tablespaces studentplanner > database/studentplanner.sql`
