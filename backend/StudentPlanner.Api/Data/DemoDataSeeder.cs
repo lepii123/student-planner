@@ -7,7 +7,7 @@ namespace StudentPlanner.Api.Data;
 
 /// <summary>
 /// Demo podaci za demo studenta (D40): prošli, tekući i nadolazeći semestar, kolegiji s rasporedom
-/// i oko 20 zadataka (DemoData.cs). Samo u razvoju, uz demo korisnike (D23), i samo ako demo
+/// i oko 25 zadataka (DemoData.cs). Samo u razvoju, uz demo korisnike (D23), i samo ako demo
 /// student nema ni semestara ni zadataka — postojeći podaci se nikad ne mijenjaju ni ne dupliraju
 /// (zadaci ostaju i kad se semestri obrišu, pa uvjet gleda oboje). Za svježe podatke obriše se
 /// demo student (README); pri idućem pokretanju backend ga stvori iznova, s podacima.
@@ -18,6 +18,7 @@ public static class DemoDataSeeder
 
     private const string TimeZoneId = "Europe/Zagreb"; // zadana zona korisnika (AppUser)
     private const int SemesterWeeks = 16; // uobičajeno trajanje (D29)
+    private static readonly TimeOnly EveningCompletion = new(18, 0); // završetak demo zadatka ranijeg dana
 
     /// <summary>Poziva se pri pokretanju, nakon demo korisnika; greška se samo zapiše u log (D23).</summary>
     public static async Task TrySeedAsync(IServiceProvider services)
@@ -94,7 +95,7 @@ public static class DemoDataSeeder
         }
 
         var courseIds = currentCourses.ToDictionary(pair => pair.Seed.Abbreviation, pair => pair.Course.Id);
-        db.TaskItems.AddRange(DemoData.Tasks.Select(seed => NewTask(userId, seed, courseIds, today, nowUtc)));
+        db.TaskItems.AddRange(DemoData.Tasks.Select(seed => NewTask(userId, seed, courseIds, today, zone, nowUtc)));
         db.CalendarEvents.AddRange(
             DemoData.Events.Select(seed => NewEvent(userId, seed, courseIds, monday, zone, nowUtc)));
         await db.SaveChangesAsync();
@@ -162,7 +163,8 @@ public static class DemoDataSeeder
     }
 
     private static TaskItem NewTask(
-        string userId, DemoData.TaskSeed seed, Dictionary<string, int> courseIds, DateOnly today, DateTime nowUtc)
+        string userId, DemoData.TaskSeed seed, Dictionary<string, int> courseIds, DateOnly today,
+        TimeZoneInfo zone, DateTime nowUtc)
     {
         var dueDate = seed.DueInDays is { } days ? today.AddDays(days) : (DateOnly?)null;
         return new TaskItem
@@ -177,15 +179,50 @@ public static class DemoDataSeeder
             DueDate = dueDate,
             DueTime = seed.DueTime is null ? null : TimeOnly.Parse(seed.DueTime),
             EstimatedMinutes = seed.EstimatedMinutes,
-            // Završeni su završeni oko roka (ili jučer, ako roka nema); ostali nemaju vrijeme završetka (D15).
-            CompletedAtUtc = seed.Status == TaskItemStatus.Completed
-                ? nowUtc.AddDays(Math.Min(seed.DueInDays ?? -1, -1))
-                : null,
+            CompletedAtUtc = CompletedAtUtc(seed, today, zone, nowUtc),
             CreatedAtUtc = nowUtc.AddDays(-30),
             UpdatedAtUtc = nowUtc,
             Subtasks = (seed.Subtasks ?? [])
                 .Select((subtask, index) => new Subtask { Title = subtask.Title, IsDone = subtask.Done, Order = index + 1 })
                 .ToList(),
         };
+    }
+
+    /// <summary>
+    /// Trenutak završetka demo zadatka (D40, D15: samo završeni ga imaju). S <c>CompletedDaysAgo</c>: toliko
+    /// dana prije danas, ali najranije ponedjeljak ovog tjedna, da se vidi u tjednoj produktivnosti i
+    /// kad se seed pokrene u ponedjeljak; danas u trenutku pokretanja (nikad u budućnosti), raniji dan
+    /// u 18:00 po lokalnom vremenu. Bez njega: na dan roka (najkasnije jučer; bez roka jučer) u 18:00, a ako
+    /// rok tog dana ima ranije vrijeme, sat prije roka — uvijek na vrijeme, u koliko god sati se seed pokrene.
+    /// </summary>
+    public static DateTime? CompletedAtUtc(DemoData.TaskSeed seed, DateOnly today, TimeZoneInfo zone, DateTime nowUtc)
+    {
+        if (seed.Status != TaskItemStatus.Completed)
+        {
+            return null;
+        }
+        if (seed.CompletedDaysAgo is not { } daysAgo)
+        {
+            var completedDay = today.AddDays(Math.Min(seed.DueInDays ?? -1, -1));
+            var time = EveningCompletion;
+            if (seed.DueInDays <= -1 && seed.DueTime is not null)
+            {
+                // Rok je na dan završetka: sat prije roka (rok prije 01:00 → ponoć, da se ne prelije u prethodni dan).
+                // Rok u 00:00, ili 03:xx na dan proljetnog pomaka (02:xx ne postoji, ToUtc ga pomiče sat naprijed),
+                // završava točno u trenutku roka, što je još na vrijeme (granica je uključiva, 7.1); u podacima ih nema.
+                var dueTime = TimeOnly.Parse(seed.DueTime);
+                var beforeDue = dueTime.Hour == 0 ? TimeOnly.MinValue : dueTime.AddHours(-1);
+                time = beforeDue < time ? beforeDue : time;
+            }
+            return LocalTimeConverter.ToUtc(completedDay, time, zone);
+        }
+
+        var monday = LectureOccurrences.MondayOf(today);
+        var day = today.AddDays(-daysAgo);
+        if (day < monday)
+        {
+            day = monday;
+        }
+        return day == today ? nowUtc : LocalTimeConverter.ToUtc(day, EveningCompletion, zone);
     }
 }

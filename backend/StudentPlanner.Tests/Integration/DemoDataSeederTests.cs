@@ -54,5 +54,14 @@ public sealed class DemoDataSeederTests(TestWebApplicationFactory factory)
         Assert.Equal(DemoData.Events.Length, calendar.Items.Count(i => i.Source == CalendarSource.Event));
         Assert.Contains(calendar.Items, i => i.Source == CalendarSource.Lecture);
         Assert.Contains(calendar.Items, i => i.Source == CalendarSource.Deadline);
+
+        // Dashboard na videu nije prazan (7.3): napredak danas, stupci tjedna i postotak ispod 100 %.
+        var dashboard = await DashboardApi.GetAsync(client);
+        Assert.True(dashboard.Today.Completed >= 1);
+        Assert.True(dashboard.Today.Total > dashboard.Today.Completed);
+        Assert.Equal(
+            DemoData.Tasks.Count(t => t.CompletedDaysAgo is not null),
+            dashboard.Week.Sum(d => d.Completed));
+        Assert.InRange(dashboard.OnTime.Percent!.Value, 1, 99);
     }
 }

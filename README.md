@@ -82,8 +82,12 @@ user-secrets `DemoUsers:Password`:
 | `urednik@studentplanner.hr` | Urednik |
 | `student@studentplanner.hr` | Student |
 
+Uz njih se stvori i šest izmišljenih studenata (npr. `ana.horvat@studentplanner.hr`, jedan
+deaktiviran) **bez lozinke**: ne mogu se prijaviti, služe samo da popis korisnika u adminu nije prazan.
+
 Demo student pri prvom pokretanju dobije i **primjere podataka** (prošli, tekući i nadolazeći
-semestar, kolegiji s rasporedom, 20-ak zadataka s rokovima relativnim na današnji dan), ali samo
+semestar, kolegiji s rasporedom i ocjenama, vlastiti događaji, 25-ak zadataka s rokovima relativnim
+na današnji dan, od kojih je nekoliko završeno ovaj tjedan, pa dashboard pokazuje produktivnost), ali samo
 ako još nema ni semestara ni zadataka. Za svježe primjere obriši demo studenta (njegovi podaci se
 brišu s njim) i ponovno pokreni backend, koji ga stvori iznova:
 ```sql

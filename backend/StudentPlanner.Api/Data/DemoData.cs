@@ -26,7 +26,9 @@ public static class DemoData
         TaskItemStatus Status = TaskItemStatus.Todo,
         int? EstimatedMinutes = null,
         string? Description = null,
-        (string Title, bool Done)[]? Subtasks = null);
+        (string Title, bool Done)[]? Subtasks = null,
+        // Za završene: prije koliko dana (najranije ponedjeljak ovog tjedna); null = na dan roka, prije roka.
+        int? CompletedDaysAgo = null);
 
     public sealed record EventSeed(
         string Title,
@@ -118,7 +120,19 @@ public static class DemoData
         new("Projekt — završna predaja", "NWP", TaskType.Project, TaskPriority.Medium, 49),
         new("Pročitati poglavlje o B-stablima", "ASP", TaskType.Other, TaskPriority.Low, null, EstimatedMinutes: 45),
         new("Ponoviti rekurziju", null, TaskType.Other, TaskPriority.Low, null),
-        // Završeni i otkazan (ne kasne i nisu hitni, ma koliko im je rok prošao)
+        // Završeni ovaj tjedan (D40): stupci tjedne produktivnosti, „napredak danas“ (1 od 3 s rokom danas)
+        // i jedan predan nakon roka, da „predano na vrijeme“ nije uvijek 100 % (7.3)
+        new("Prijava teme projekta", "NWP", TaskType.Other, TaskPriority.Medium, 0,
+            Status: TaskItemStatus.Completed, CompletedDaysAgo: 0),
+        new("Zadaci za vježbe — uvjetna vjerojatnost", "ViS", TaskType.Assignment, TaskPriority.Medium, 2,
+            Status: TaskItemStatus.Completed, EstimatedMinutes: 60, CompletedDaysAgo: 1),
+        new("Slajdovi za seminar", "OS", TaskType.Seminar, TaskPriority.Medium, 3,
+            Status: TaskItemStatus.Completed, CompletedDaysAgo: 2,
+            Subtasks: [("Struktura", true), ("Slike i primjeri", true)]),
+        new("Izvještaj s vježbi — ER model", "BP", TaskType.Assignment, TaskPriority.Medium, -4,
+            Status: TaskItemStatus.Completed, EstimatedMinutes: 90, CompletedDaysAgo: 2,
+            Description: "Predano nakon roka."),
+        // Završeni ranije i otkazan (ne kasne i nisu hitni, ma koliko im je rok prošao)
         new("Zadaća 3 — sortiranja", "ASP", TaskType.Assignment, TaskPriority.Medium, -10,
             Status: TaskItemStatus.Completed, EstimatedMinutes: 120),
         new("Laboratorijska vježba 2 — SQL upiti", "BP", TaskType.Assignment, TaskPriority.Medium, -17,

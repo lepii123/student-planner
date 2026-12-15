@@ -28,7 +28,38 @@ public sealed class DemoUserSeederTests(TestWebApplicationFactory factory)
             Assert.NotNull(user);
             Assert.Equal([role], await userManager.GetRolesAsync(user));
         }
-        Assert.Equal(3, userManager.Users.Count(u => u.Email!.EndsWith("@studentplanner.hr")));
+        Assert.Equal(
+            DemoUserSeeder.Users.Count + DemoUserSeeder.ListedStudents.Count,
+            userManager.Users.Count(u => u.Email!.EndsWith("@studentplanner.hr")));
+    }
+
+    [Fact]
+    public async Task ListedStudents_AreStudentsWithoutPassword_OneDeactivated()
+    {
+        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
+
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        foreach (var (email, _, isActive, _) in DemoUserSeeder.ListedStudents)
+        {
+            var user = await userManager.FindByEmailAsync(email);
+            Assert.NotNull(user);
+            Assert.Equal([Roles.Student], await userManager.GetRolesAsync(user));
+            Assert.False(await userManager.HasPasswordAsync(user)); // samo za popis u adminu
+            Assert.Equal(isActive, user.IsActive);
+        }
+        Assert.Contains(DemoUserSeeder.ListedStudents, s => !s.IsActive);
+    }
+
+    [Fact]
+    public async Task ListedStudent_CannotLogIn()
+    {
+        await DemoUserSeeder.SeedAsync(factory.Services, DemoPassword);
+        var client = factory.CreateApiClient();
+
+        var response = await TestUsers.LoginAsync(client, DemoUserSeeder.ListedStudents[0].Email, DemoPassword);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
