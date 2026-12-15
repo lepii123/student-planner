@@ -101,12 +101,12 @@ npx @usebruno/cli run --env Local
 Kolekcija u `api-tests/` služi za ručno isprobavanje API-ja i za demonstraciju JSON Scheme na videu.
 Zahtjevi idu redom kroz mape `1 Auth` … `9 Logout`; svaki ima provjere (`tests`) statusa i odgovora.
 
-- Prijava računom iz `api-tests/.env` (kopija `.env.example`, nije u gitu); račun mora biti **Student**,
+- Prijava računom iz `api-tests/.env` (`LOGIN_EMAIL`, `LOGIN_PASSWORD`; nije u gitu); račun mora biti **Student**,
   jer mapa `6 Announcements` i `7 Admin users` provjeravaju `403`.
 - Kolekcija stvara zadatak (`2 Tasks`), događaj (`4 Calendar`) te semestar i kolegij (`5 Grades`);
   svaka mapa obriše ono što je sama stvorila.
 - Mapa `8 Google` **odspaja** Google s Bruno računa, pa za Bruno ne koristiti račun povezan s Google
-  Calendarom (isto piše u README-u i `.env.example`).
+  Calendarom (isto piše u README-u).
 - `2 Tasks/Create task (invalid - schema)` pokazuje `400` s greškama JSON Scheme, a
   `3 Schemas/Get create-task schema` vraća samu shemu.
 

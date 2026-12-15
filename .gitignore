@@ -489,7 +489,6 @@ frontend/dist/
 # Tajne i lokalne datoteke okoline
 .env
 .env.*
-!.env.example
 
 # Korisnički uploadi (slike obavijesti)
 backend/StudentPlanner.Api/storage/uploads/

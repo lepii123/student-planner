@@ -122,8 +122,13 @@ i mora odgovarati EF Core paketima u projektu. Popis potrebnih postavki je u
 Ručni testovi API-ja su u [`api-tests/`](api-tests/) (Bruno kolekcija; uključuje valjan i nevaljan
 zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3, i CRUD vlastitih događaja `/events`, D42).
 1. Pokrenuti backend (vidi gore).
-2. Kopirati `api-tests/.env.example` u `api-tests/.env` i upisati e-mail i lozinku računa kojim se
-   prijavljuje u aplikaciju. `.env` je u `.gitignore`. Račun mora imati ulogu **Student** (obična
+2. Napraviti datoteku `api-tests/.env` (u `.gitignore`, ne ide u git) s e-mailom i lozinkom računa
+   kojim se prijavljuje u aplikaciju:
+   ```
+   LOGIN_EMAIL=tvoj@email.hr
+   LOGIN_PASSWORD=tvoja-lozinka
+   ```
+   Račun mora imati ulogu **Student** (obična
    registracija): zahtjevi „… as student (403)“ provjeravaju da Student ne smije u CMS ni u
    upravljanje korisnicima. Mapa „8 Google“ taj račun **odspaja** od Googlea, pa za Bruno ne
    koristiti račun koji si povezao s Google Calendarom.
