@@ -1229,6 +1229,10 @@ Faza se radi u sedam koraka; korak s promjenom koda ima svoje testove i commit (
    očekivanim i dobivenim rezultatom u [`docs/testing.md`](testing.md#scenariji-iz-uputa), novi brojevi testova.
 8. **7.8 README i provjera na drugom računalu:** preduvjeti, tajne, pokretanje, uvoz dumpa, demo
    računi, sekcija „Korišteni alati“; projekt se klonira na laptop i pokrene samo prema README-u.
+   *Napravljeno:* README preuređen za ocjenjivača (uloge, opis Google integracije, „Pokretanje (za
+   ocjenjivanje)“ u 6 koraka s SQL-om za bazu i korisnika, uvoz dumpa, user-secrets, jedan port; razvoj,
+   testovi, tablica „Rješavanje problema“, tehnologije s verzijama i korišteni alati uz AI). Slijedi
+   provjera na laptopu.
 
 **Gotovo kada:** druga osoba može klonirati repozitorij i pokrenuti projekt samo prema README-u.
 
