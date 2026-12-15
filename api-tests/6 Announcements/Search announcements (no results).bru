@@ -1,0 +1,24 @@
+meta {
+  name: Search announcements (no results)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/announcements?search=nepostojeci-pojam-xyz&page=1&pageSize=10
+  body: none
+  auth: none
+}
+
+docs {
+  Pretraga objavljenih obavijesti po naslovu, sažetku ili sadržaju (?search=, do 100 znakova, D64).
+  Pojam koji se nigdje ne pojavljuje daje praznu stranicu (200), ne grešku.
+}
+
+tests {
+  test("200 i prazna stranica", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().items).to.have.length(0);
+    expect(res.getBody().totalCount).to.equal(0);
+  });
+}

@@ -6,7 +6,7 @@ namespace StudentPlanner.Api.Controllers;
 
 /// <summary>
 /// Zajednička osnova kontrolera s privatnim podacima: ID prijavljenog korisnika i pretvaranje
-/// neuspjelog ishoda servisa u ProblemDetails (404 / 409 / 400 s greškama po polju).
+/// neuspjelog ishoda servisa u ProblemDetails (404 / 403 / 409 / 400 s greškama po polju).
 /// </summary>
 [ApiController]
 public abstract class ApiControllerBase : ControllerBase
@@ -17,6 +17,7 @@ public abstract class ApiControllerBase : ControllerBase
     protected ActionResult Failure(ServiceResult result) => result.Status switch
     {
         ServiceStatus.NotFound => Problem(statusCode: StatusCodes.Status404NotFound),
+        ServiceStatus.Forbidden => Problem(statusCode: StatusCodes.Status403Forbidden),
         ServiceStatus.Conflict => Problem(statusCode: StatusCodes.Status409Conflict, detail: result.Detail),
         ServiceStatus.ValidationFailed => ValidationFailure(result.Errors),
         _ => throw new InvalidOperationException($"Result {result.Status} is not a failure."),

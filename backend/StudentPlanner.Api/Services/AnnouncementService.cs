@@ -21,6 +21,7 @@ public sealed class AnnouncementService(AppDbContext db)
             // Nepostojeći slug kategorije → prazna stranica (D50).
             announcements = announcements.Where(a => a.Category!.Slug == filter.Category);
         }
+        announcements = AnnouncementSearch.Apply(announcements, filter.Search);
 
         var totalCount = await announcements.CountAsync();
         var items = await Newest(announcements)

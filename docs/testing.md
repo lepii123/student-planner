@@ -91,6 +91,7 @@ npx @usebruno/cli run --env Local
 | CSRF: izmjene bez `X-Requested-With` → `400` | `XRequestedWithTests` |
 | Zaključavanje nakon 5 krivih lozinki, rate limit prijave i registracije (`429`) | `LoginLockoutTests`, `AuthRateLimitTests` |
 | JSON Schema za `POST /tasks` (valjan i nevaljan zahtjev) | `JsonSchemaValidatorTests`, `TaskSchemaTests` |
+| Urednik ne može mijenjati tuđu obavijest (`403`, nepostojeća `404`); kategorije mijenja samo Admin (D64) | `AnnouncementOwnershipTests`, `AnnouncementCategoryEndpointsTests` (`AdminEndpoints_AsEditor_ReadOnly`), `AnnouncementRulesTests` (`CanModify_AuthorOrAdmin`) |
 | Upload slike: vrsta po stvarnim bajtovima, veličina, samo Urednik/Admin | `ImageFileRulesTests`, `AdminAnnouncementImageEndpointsTests` |
 | Google OAuth: `state` vezan uz korisnika, istek, tuđi ili ponovljeni `state` | `GoogleOAuthStateTests`, `GoogleCalendarConnectTests` |
 | Greške bez internih detalja (baza nedostupna → `503` bez poruke drivera) | `HealthEndpointTests` |
@@ -183,6 +184,8 @@ u [Nađeni problemi](#nađeni-problemi) i popravlja zasebnim commitom.
 
 **Obavijesti (`/app/announcements`)**
 - [x] Popis objavljenih (bez skica), filtar po kategoriji; detalj s datumom, autorom i slikom (ako je ima).
+- [x] Pretraga po naslovu ili sadržaju (npr. „ispit“), zajedno s kategorijom; skice se ne nalaze;
+      pojam bez rezultata → „Nema rezultata pretrage“ (D64).
 
 **Postavke (`/app/settings`)**
 - [x] Profil: promjena imena odmah se vidi u izborniku; „Odustani“ vraća spremljeno; prazno ime odbijeno.
@@ -196,10 +199,19 @@ u [Nađeni problemi](#nađeni-problemi) i popravlja zasebnim commitom.
 - [x] Nova obavijest: naslov, sažetak, sadržaj, kategorija; spremi kao skicu (nije vidljiva studentu).
 - [x] Objavi → vidljiva studentu na popisu i na dashboardu; Povuci → nestaje kod studenta.
 - [x] Slika: JPEG/PNG/WebP do 2 MB se učita i prikaže; druga vrsta ili veća datoteka daje poruku.
-- [x] Kategorije: dodati, preimenovati i obrisati (kategorija s obavijestima se ne može obrisati).
 - [x] Brisanje obavijesti traži potvrdu.
+- [x] Pretraga u CMS-u (Enter ili „Traži“): nalazi po naslovu, sažetku i sadržaju, u svim statusima;
+      pojam bez rezultata → „Nema rezultata pretrage“, „Očisti“ vraća sve (D64).
+- [x] Tuđa obavijest (demo podaci imaju samo urednikove, pa se prvo prijaviti kao admin i napisati
+      jednu): kao urednik u izborniku samo „Pregledaj“ (i „Pogledaj kao
+      student“ ako je objavljena); otvaranje pokazuje pregled bez forme i objašnjenje (D64).
+- [x] Nema kartice kategorija; u formi se kategorija i dalje bira (D64).
 
 ### Admin (`admin@studentplanner.hr`)
+
+- [x] Kategorije (kartica na Uređivanju obavijesti): dodati, preimenovati i obrisati (kategorija s
+      obavijestima se ne može obrisati) (D64).
+- [x] Urednikovu obavijest može urediti, povući i obrisati (D64).
 
 - [x] `/admin/users`: popis s pretragom (Enter ili „Traži“) i stranicama; izmišljeni studenti, Ivan Novak „Deaktiviran“.
 - [x] Vlastiti red ima „(ti)“ i ne može se mijenjati.

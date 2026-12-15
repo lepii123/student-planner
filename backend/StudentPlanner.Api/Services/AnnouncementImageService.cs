@@ -6,8 +6,7 @@ namespace StudentPlanner.Api.Services;
 
 /// <summary>
 /// Slika uz obavijest (PLAN 10.3, D53): postavljanje (nova zamjenjuje staru) i uklanjanje.
-/// Promjena slike je izmjena obavijesti, pa pomiče UpdatedAtUtc. Tko smije, određuje
-/// [Authorize(Roles)] na kontroleru.
+/// Promjena slike je izmjena obavijesti, pa pomiče UpdatedAtUtc i smiju je samo autor i Admin (D64).
 /// </summary>
 public sealed class AnnouncementImageService(
     AppDbContext db,
@@ -18,12 +17,17 @@ public sealed class AnnouncementImageService(
     /// <summary>Ključ greške uz polje forme (isti kao svojstvo u UploadImageRequest).</summary>
     public const string ImageField = nameof(UploadImageRequest.Image);
 
-    public async Task<ServiceResult<AdminAnnouncementResponse>> SetAsync(int id, Stream content, long length)
+    public async Task<ServiceResult<AdminAnnouncementResponse>> SetAsync(
+        int id, CmsUser user, Stream content, long length)
     {
         var announcement = await db.Announcements.SingleOrDefaultAsync(a => a.Id == id);
         if (announcement is null)
         {
             return ServiceResult<AdminAnnouncementResponse>.NotFound();
+        }
+        if (!AnnouncementRules.CanModify(announcement.AuthorId, user))
+        {
+            return ServiceResult<AdminAnnouncementResponse>.Forbidden();
         }
         if (length == 0)
         {
@@ -61,12 +65,16 @@ public sealed class AnnouncementImageService(
     }
 
     /// <summary>Uklanja sliku; obavijest bez slike je također uspjeh (ishod je isti).</summary>
-    public async Task<ServiceResult> RemoveAsync(int id)
+    public async Task<ServiceResult> RemoveAsync(int id, CmsUser user)
     {
         var announcement = await db.Announcements.SingleOrDefaultAsync(a => a.Id == id);
         if (announcement is null)
         {
             return ServiceResult.NotFound();
+        }
+        if (!AnnouncementRules.CanModify(announcement.AuthorId, user))
+        {
+            return ServiceResult.Forbidden();
         }
         if (announcement.ImagePath is { } fileName)
         {

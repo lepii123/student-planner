@@ -28,5 +28,7 @@ public class ServiceResult
 
     public static ServiceResult NotFound() => new(ServiceStatus.NotFound);
 
+    public static ServiceResult Forbidden() => new(ServiceStatus.Forbidden);
+
     public static ServiceResult Conflict(string detail) => new(ServiceStatus.Conflict, detail);
 }

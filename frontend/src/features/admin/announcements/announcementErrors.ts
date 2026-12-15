@@ -13,12 +13,25 @@ function hasStatus(error: unknown, status: number): error is ApiError {
   return error instanceof ApiError && error.status === status
 }
 
+/**
+ * 403 na izmjeni obavijesti: Urednik je pokušao promijeniti tuđu (D64). Sučelje to ne nudi, ali se
+ * dogodi npr. iz stare kartice ili ako je obavijest u međuvremenu dobila drugog autora.
+ */
+export const NOT_OWNER_MESSAGE =
+  'Ovo nije tvoja obavijest. Urednik mijenja samo svoje obavijesti; ovu može promijeniti autor ili administrator.'
+
+/** 403 na izmjeni kategorije: kategorije mijenja samo Admin (D64). */
+export const CATEGORIES_ADMIN_ONLY_MESSAGE = 'Kategorije može mijenjati samo administrator.'
+
 export function saveAnnouncementError(error: unknown): FormErrorMessage<'title' | 'categoryId'> {
   if (hasStatus(error, 400) && error.errors.CategoryId) {
     return { field: 'categoryId', message: 'Kategorija više ne postoji. Odaberi drugu.' }
   }
   if (hasStatus(error, 400) && error.errors.Title) {
     return { field: 'title', message: 'Naslov nije ispravan.' }
+  }
+  if (hasStatus(error, 403)) {
+    return { message: NOT_OWNER_MESSAGE }
   }
   if (hasStatus(error, 404)) {
     return { message: 'Obavijest više ne postoji. Vrati se na popis.' }
@@ -34,6 +47,9 @@ export function statusChangeError(error: unknown, action: 'publish' | 'withdraw'
   if (hasStatus(error, 409)) {
     return 'Status obavijesti se u međuvremenu promijenio. Prikazano je trenutno stanje.'
   }
+  if (hasStatus(error, 403)) {
+    return NOT_OWNER_MESSAGE
+  }
   if (hasStatus(error, 404)) {
     return 'Obavijest više ne postoji.'
   }
@@ -44,6 +60,9 @@ export function statusChangeError(error: unknown, action: 'publish' | 'withdraw'
 
 /** Brisanje obavijesti: 404 znači da je već obrisana (npr. u drugoj kartici) — ishod je isti. */
 export function deleteAnnouncementError(error: unknown): string | undefined {
+  if (hasStatus(error, 403)) {
+    return NOT_OWNER_MESSAGE
+  }
   return hasStatus(error, 404) ? undefined : 'Brisanje nije uspjelo. Pokušaj ponovno.'
 }
 
@@ -55,6 +74,9 @@ export function uploadImageError(error: unknown): string {
   if (hasStatus(error, 400)) {
     return 'Slika nije prihvaćena. Dopušteni su JPEG, PNG i WebP do 2 MB.'
   }
+  if (hasStatus(error, 403)) {
+    return NOT_OWNER_MESSAGE
+  }
   if (hasStatus(error, 404)) {
     return 'Obavijest više ne postoji.'
   }
@@ -63,6 +85,9 @@ export function uploadImageError(error: unknown): string {
 
 /** Uklanjanje slike; 404 znači da obavijest više ne postoji. */
 export function removeImageError(error: unknown): string {
+  if (hasStatus(error, 403)) {
+    return NOT_OWNER_MESSAGE
+  }
   return hasStatus(error, 404)
     ? 'Obavijest više ne postoji.'
     : 'Uklanjanje slike nije uspjelo. Pokušaj ponovno.'
@@ -73,6 +98,9 @@ export function saveCategoryError(error: unknown): FormErrorMessage<'name'> {
     // Duljinu i slova provjerava forma; ostaje naziv koji već postoji (i bez obzira na kvačice, D48).
     return { field: 'name', message: 'Kategorija s tim nazivom već postoji.' }
   }
+  if (hasStatus(error, 403)) {
+    return { message: CATEGORIES_ADMIN_ONLY_MESSAGE }
+  }
   if (hasStatus(error, 404)) {
     return { message: 'Kategorija više ne postoji.' }
   }
@@ -82,6 +110,9 @@ export function saveCategoryError(error: unknown): FormErrorMessage<'name'> {
 export function deleteCategoryError(error: unknown): string | undefined {
   if (hasStatus(error, 409)) {
     return 'Kategorija ima obavijesti, pa se ne može obrisati. Prvo ih premjesti ili obriši.'
+  }
+  if (hasStatus(error, 403)) {
+    return CATEGORIES_ADMIN_ONLY_MESSAGE
   }
   return hasStatus(error, 404) ? undefined : 'Brisanje nije uspjelo. Pokušaj ponovno.'
 }

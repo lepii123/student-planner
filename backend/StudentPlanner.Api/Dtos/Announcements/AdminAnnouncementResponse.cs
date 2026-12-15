@@ -5,7 +5,7 @@ namespace StudentPlanner.Api.Dtos.Announcements;
 /// <summary>
 /// Obavijest u CMS-u (detalj, forma, odgovor na izmjene): sva polja i status. PublishedAtUtc je
 /// trenutak zadnje objave (D49); ostaje i nakon povlačenja, a null je samo dok nikad nije objavljena.
-/// ImageUrl je adresa slike ("/uploads/….png", D53) ili null.
+/// AuthorId: vidi AdminAnnouncementListItemResponse (D64). ImageUrl je adresa slike ("/uploads/….png", D53) ili null.
 /// </summary>
 public sealed record AdminAnnouncementResponse(
     int Id,
@@ -16,6 +16,7 @@ public sealed record AdminAnnouncementResponse(
     string? ImageUrl,
     int CategoryId,
     string CategoryName,
+    string AuthorId,
     string AuthorName,
     AnnouncementStatus Status,
     DateTime? PublishedAtUtc,

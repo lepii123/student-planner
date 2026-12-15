@@ -8,4 +8,10 @@ describe('announcementQueryString', () => {
       '?category=obavijesti&page=2&pageSize=10',
     )
   })
+
+  it('šalje pretragu kad postoji', () => {
+    expect(announcementQueryString({ search: 'ispit iz baza', page: 1 })).toBe(
+      '?search=ispit+iz+baza&page=1&pageSize=10',
+    )
+  })
 })

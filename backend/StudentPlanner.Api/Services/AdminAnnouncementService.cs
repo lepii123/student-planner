@@ -7,9 +7,9 @@ using StudentPlanner.Api.Models;
 namespace StudentPlanner.Api.Services;
 
 /// <summary>
-/// CMS obavijesti za Urednika i Admina (PLAN 9.2, 10.2, D49). Tko smije, određuje
-/// [Authorize(Roles)] na kontroleru; svaki Urednik/Admin uređuje sve obavijesti (autor se samo
-/// prikazuje). Nova obavijest je skica; slug nastaje iz naslova pri stvaranju i više se ne mijenja.
+/// CMS obavijesti za Urednika i Admina (PLAN 9.2, 10.2, D49). Ulogu provjerava [Authorize(Roles)]
+/// na kontroleru; svi vide sve obavijesti, a mijenjati ih smiju samo autor i Admin (tuđa → 403,
+/// D64). Nova obavijest je skica; slug nastaje iz naslova pri stvaranju i više se ne mijenja.
 /// </summary>
 public sealed class AdminAnnouncementService(
     AppDbContext db, AnnouncementImageStorage imageStorage, TimeProvider timeProvider)
@@ -26,6 +26,7 @@ public sealed class AdminAnnouncementService(
         {
             announcements = announcements.Where(a => a.Category!.Slug == filter.Category);
         }
+        announcements = AnnouncementSearch.Apply(announcements, filter.Search);
 
         var totalCount = await announcements.CountAsync();
         var items = await announcements
@@ -80,12 +81,17 @@ public sealed class AdminAnnouncementService(
     }
 
     /// <summary>Mijenja naslov, sažetak, sadržaj i kategoriju u bilo kojem statusu; slug ostaje (D49).</summary>
-    public async Task<ServiceResult<AdminAnnouncementResponse>> UpdateAsync(int id, SaveAnnouncementRequest request)
+    public async Task<ServiceResult<AdminAnnouncementResponse>> UpdateAsync(
+        int id, CmsUser user, SaveAnnouncementRequest request)
     {
         var announcement = await db.Announcements.SingleOrDefaultAsync(a => a.Id == id);
         if (announcement is null)
         {
             return ServiceResult<AdminAnnouncementResponse>.NotFound();
+        }
+        if (!AnnouncementRules.CanModify(announcement.AuthorId, user))
+        {
+            return ServiceResult<AdminAnnouncementResponse>.Forbidden();
         }
         if (await ValidateAsync(request) is { } invalid)
         {
@@ -97,12 +103,16 @@ public sealed class AdminAnnouncementService(
         return await GetAsync(id);
     }
 
-    public async Task<ServiceResult> DeleteAsync(int id)
+    public async Task<ServiceResult> DeleteAsync(int id, CmsUser user)
     {
         var announcement = await db.Announcements.SingleOrDefaultAsync(a => a.Id == id);
         if (announcement is null)
         {
             return ServiceResult.NotFound();
+        }
+        if (!AnnouncementRules.CanModify(announcement.AuthorId, user))
+        {
+            return ServiceResult.Forbidden();
         }
 
         db.Announcements.Remove(announcement);
@@ -112,24 +122,29 @@ public sealed class AdminAnnouncementService(
     }
 
     /// <summary>Skica ili povučena → objavljena; PublishedAtUtc = sada, i pri ponovnoj objavi (D49).</summary>
-    public Task<ServiceResult<AdminAnnouncementResponse>> PublishAsync(int id) =>
-        ChangeStatusAsync(id, AnnouncementRules.CanPublish, AnnouncementStatus.Published,
+    public Task<ServiceResult<AdminAnnouncementResponse>> PublishAsync(int id, CmsUser user) =>
+        ChangeStatusAsync(id, user, AnnouncementRules.CanPublish, AnnouncementStatus.Published,
             "Only a draft or withdrawn announcement can be published.");
 
     /// <summary>Objavljena → povučena; studenti je više ne vide.</summary>
-    public Task<ServiceResult<AdminAnnouncementResponse>> WithdrawAsync(int id) =>
-        ChangeStatusAsync(id, AnnouncementRules.CanWithdraw, AnnouncementStatus.Withdrawn,
+    public Task<ServiceResult<AdminAnnouncementResponse>> WithdrawAsync(int id, CmsUser user) =>
+        ChangeStatusAsync(id, user, AnnouncementRules.CanWithdraw, AnnouncementStatus.Withdrawn,
             "Only a published announcement can be withdrawn.");
 
     // --- pomoćne metode ---
 
     private async Task<ServiceResult<AdminAnnouncementResponse>> ChangeStatusAsync(
-        int id, Func<AnnouncementStatus, bool> allowed, AnnouncementStatus newStatus, string conflictDetail)
+        int id, CmsUser user, Func<AnnouncementStatus, bool> allowed, AnnouncementStatus newStatus,
+        string conflictDetail)
     {
         var announcement = await db.Announcements.SingleOrDefaultAsync(a => a.Id == id);
         if (announcement is null)
         {
             return ServiceResult<AdminAnnouncementResponse>.NotFound();
+        }
+        if (!AnnouncementRules.CanModify(announcement.AuthorId, user))
+        {
+            return ServiceResult<AdminAnnouncementResponse>.Forbidden();
         }
         if (!allowed(announcement.Status))
         {

@@ -5,16 +5,21 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { Pagination } from '@/components/shared/Pagination'
+import { SearchForm } from '@/components/shared/SearchForm'
 import { backState } from '@/lib/backTarget'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementCategoryFilter } from './AnnouncementCategoryFilter'
 import { announcementQueryToParams, parseAnnouncementQuery } from './announcementFilters'
-import { ANNOUNCEMENT_PAGE_SIZE, type AnnouncementQuery } from './announcementsApi'
+import {
+  ANNOUNCEMENT_PAGE_SIZE,
+  ANNOUNCEMENT_SEARCH_MAX_LENGTH,
+  type AnnouncementQuery,
+} from './announcementsApi'
 import { useAnnouncementCategories, useAnnouncements } from './useAnnouncements'
 
 /**
- * Obavijesti i savjeti (PLAN 6.4, O11): samo objavljene, najnovije prve (D50). Kategorija i
- * stranica su u adresi; sadržaj je na detalju.
+ * Obavijesti i savjeti (PLAN 6.4, O11): samo objavljene, najnovije prve (D50). Kategorija,
+ * pretraga (D64) i stranica su u adresi; sadržaj je na detalju.
  */
 export function AnnouncementsPage() {
   const [params, setParams] = useSearchParams()
@@ -57,17 +62,33 @@ export function AnnouncementsPage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Obavijesti i savjeti</h1>
 
+      <SearchForm
+        key={query.search ?? ''}
+        initialValue={query.search ?? ''}
+        label="Traži obavijesti po naslovu ili sadržaju"
+        placeholder="Traži po naslovu ili sadržaju…"
+        maxLength={ANNOUNCEMENT_SEARCH_MAX_LENGTH}
+        onSearch={(search) => setQuery({ ...query, search: search || undefined, page: 1 })}
+      />
+
       {/* Kategorije su samo filtar: ako se ne učitaju, popis i dalje radi. */}
       {categoriesQuery.data && (
         <AnnouncementCategoryFilter
           categories={categoriesQuery.data}
           selected={query.category}
-          onChange={(category) => setQuery({ category, page: 1 })}
+          onChange={(category) => setQuery({ ...query, category, page: 1 })}
         />
       )}
 
       {items.length === 0 ? (
-        query.category ? (
+        query.search ? (
+          <EmptyState
+            icon={SearchX}
+            title="Nema rezultata pretrage"
+            description={`Nijedna obavijest${query.category ? ' u ovoj kategoriji' : ''} ne sadrži „${query.search}“. Pokušaj s drugim pojmom.`}
+            action={{ label: 'Prikaži sve', onClick: () => setQuery({ page: 1 }) }}
+          />
+        ) : query.category ? (
           <EmptyState
             icon={SearchX}
             title="Nema obavijesti u ovoj kategoriji"

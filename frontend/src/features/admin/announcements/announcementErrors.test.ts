@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/lib/apiClient'
 import {
+  CATEGORIES_ADMIN_ONLY_MESSAGE,
+  NOT_OWNER_MESSAGE,
   deleteAnnouncementError,
   deleteCategoryError,
   removeImageError,
@@ -88,5 +90,21 @@ describe('slika', () => {
   it('ostalo → pokušaj ponovno', () => {
     expect(uploadImageError(api(500))).toContain('Pokušaj ponovno')
     expect(removeImageError(new TypeError('Failed to fetch'))).toContain('Pokušaj ponovno')
+  })
+})
+
+describe('403 (D64)', () => {
+  it('izmjena tuđe obavijesti → objašnjenje da nije njegova', () => {
+    expect(saveAnnouncementError(api(403))).toEqual({ message: NOT_OWNER_MESSAGE })
+    expect(statusChangeError(api(403), 'publish')).toBe(NOT_OWNER_MESSAGE)
+    expect(statusChangeError(api(403), 'withdraw')).toBe(NOT_OWNER_MESSAGE)
+    expect(deleteAnnouncementError(api(403))).toBe(NOT_OWNER_MESSAGE)
+    expect(uploadImageError(api(403))).toBe(NOT_OWNER_MESSAGE)
+    expect(removeImageError(api(403))).toBe(NOT_OWNER_MESSAGE)
+  })
+
+  it('izmjena kategorije kao Urednik → samo administrator', () => {
+    expect(saveCategoryError(api(403))).toEqual({ message: CATEGORIES_ADMIN_ONLY_MESSAGE })
+    expect(deleteCategoryError(api(403))).toBe(CATEGORIES_ADMIN_ONLY_MESSAGE)
   })
 })

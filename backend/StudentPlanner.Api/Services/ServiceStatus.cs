@@ -9,6 +9,12 @@ public enum ServiceStatus
     /// <summary>404 — ne postoji ILI nije korisnikov (8.4, D8).</summary>
     NotFound,
 
+    /// <summary>
+    /// 403 — zapis postoji i korisnik ga smije vidjeti, ali ga ne smije mijenjati (npr. Urednik i
+    /// tuđa obavijest, D64). Za privatne podatke se i dalje vraća 404.
+    /// </summary>
+    Forbidden,
+
     /// <summary>409 — sukob s poslovnim pravilom (stanje podataka ne dopušta radnju).</summary>
     Conflict,
 

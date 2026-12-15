@@ -6,9 +6,13 @@ using StudentPlanner.Api.Services;
 
 namespace StudentPlanner.Api.Controllers;
 
-/// <summary>CMS kategorija obavijesti (PLAN 9.2, 10.2, D48): samo Urednik i Admin.</summary>
+/// <summary>
+/// CMS kategorija obavijesti (PLAN 9.2, 10.2, D48): čitanje Urednik i Admin (Urednik bira kategoriju
+/// u formi), a stvaranje, preimenovanje i brisanje samo Admin (D64).
+/// </summary>
 /// <remarks>
-/// Uloga se provjerava na razini klase, pa vrijedi za svaku metodu: neprijavljeni 401, Student 403.
+/// Uloga na razini klase vrijedi za svaku metodu (neprijavljeni 401, Student 403); izmjene uz nju
+/// traže i ulogu Admin (oba atributa moraju proći), pa Urednik dobiva 403.
 /// POST/PUT/DELETE dokumentiraju i 400 jer ga vraća provjera X-Requested-With (9.1).
 /// </remarks>
 [Route("api/v1/admin/announcement-categories")]
@@ -35,6 +39,7 @@ public sealed class AdminAnnouncementCategoriesController(AnnouncementCategorySe
     }
 
     [HttpPost]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType<AdminCategoryResponse>(StatusCodes.Status201Created, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<ActionResult<AdminCategoryResponse>> Create(SaveCategoryRequest request)
@@ -47,6 +52,7 @@ public sealed class AdminAnnouncementCategoriesController(AnnouncementCategorySe
 
     /// <summary>Preimenovanje; slug se ne mijenja (D48).</summary>
     [HttpPut("{id:int}")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType<AdminCategoryResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
@@ -58,6 +64,7 @@ public sealed class AdminAnnouncementCategoriesController(AnnouncementCategorySe
 
     /// <summary>Kategorija s obavijestima (bilo kojeg statusa) se ne briše: 409 (8.3).</summary>
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]

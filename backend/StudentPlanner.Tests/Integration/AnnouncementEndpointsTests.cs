@@ -134,6 +134,6 @@ public sealed class AnnouncementEndpointsTests(TestWebApplicationFactory factory
     private async Task<(HttpClient Editor, AdminCategoryResponse Category)> EditorWithCategoryAsync()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        return (editor, await AnnouncementCategoryApi.CreateAsync(editor));
+        return (editor, await AnnouncementCategoryApi.AddAsync(factory.Services));
     }
 }

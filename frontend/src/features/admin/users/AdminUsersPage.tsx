@@ -6,12 +6,11 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { FormAlert, type Notice } from '@/components/shared/FormAlert'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { Pagination } from '@/components/shared/Pagination'
-import { Button } from '@/components/ui/button'
+import { SearchForm } from '@/components/shared/SearchForm'
 import { useAuthenticatedUser } from '@/features/auth/useAuthenticatedUser'
-import { ADMIN_USER_PAGE_SIZE, type AdminUserQuery } from './adminUsersApi'
+import { ADMIN_USER_PAGE_SIZE, USER_SEARCH_MAX_LENGTH, type AdminUserQuery } from './adminUsersApi'
 import { useAdminUsers } from './useAdminUsers'
 import { parseUserQuery, userQueryToParams } from './userFilters'
-import { UserSearchForm } from './UserSearchForm'
 import { UserTable } from './UserTable'
 
 /**
@@ -47,19 +46,15 @@ export function AdminUsersPage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Korisnici</h1>
 
-      <div className="flex items-center gap-3">
-        <UserSearchForm
-          // Novo polje kad se pretraga promijeni izvana (npr. "Očisti"), da pokazuje adresu.
-          key={query.search}
-          initialValue={query.search}
-          onSearch={(search) => setQuery({ search, page: 1 })}
-        />
-        {query.search && (
-          <Button variant="ghost" size="lg" onClick={() => setQuery({ search: '', page: 1 })}>
-            Očisti
-          </Button>
-        )}
-      </div>
+      <SearchForm
+        // Novo polje kad se pretraga promijeni izvana (npr. "Očisti"), da pokazuje adresu.
+        key={query.search}
+        initialValue={query.search}
+        label="Traži korisnike po imenu ili e-mailu"
+        placeholder="Traži po imenu ili e-mailu…"
+        maxLength={USER_SEARCH_MAX_LENGTH}
+        onSearch={(search) => setQuery({ search, page: 1 })}
+      />
 
       {notice && <FormAlert variant={notice.variant}>{notice.text}</FormAlert>}
 

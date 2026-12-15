@@ -9,8 +9,9 @@ namespace StudentPlanner.Api.Controllers;
 
 /// <summary>CMS obavijesti (PLAN 9.2, 10.2, D49): samo Urednik i Admin.</summary>
 /// <remarks>
-/// Uloga se provjerava na razini klase: neprijavljeni 401, Student 403. POST/PUT/DELETE
-/// dokumentiraju i 400 jer ga vraća provjera X-Requested-With (9.1).
+/// Uloga se provjerava na razini klase: neprijavljeni 401, Student 403. Tuđu obavijest Urednik
+/// vidi, ali je ne smije mijenjati: servis vraća 403 (D64). POST/PUT/DELETE dokumentiraju i 400
+/// jer ga vraća provjera X-Requested-With (9.1).
 /// </remarks>
 [Route("api/v1/admin/announcements")]
 [Authorize(Roles = Roles.EditorOrAdmin)]
@@ -19,7 +20,7 @@ namespace StudentPlanner.Api.Controllers;
 public sealed class AdminAnnouncementsController(
     AdminAnnouncementService adminService, AnnouncementImageService imageService) : ApiControllerBase
 {
-    /// <summary>Svi statusi, zadnje mijenjane prve; ?status= i ?category= filtriraju.</summary>
+    /// <summary>Svi statusi, zadnje mijenjane prve; ?status=, ?category= i ?search= filtriraju.</summary>
     [HttpGet]
     [ProducesResponseType<PagedResponse<AdminAnnouncementListItemResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -57,7 +58,7 @@ public sealed class AdminAnnouncementsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<AdminAnnouncementResponse>> Update(int id, SaveAnnouncementRequest request)
     {
-        var result = await adminService.UpdateAsync(id, request);
+        var result = await adminService.UpdateAsync(id, CurrentCmsUser, request);
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
 
@@ -67,7 +68,7 @@ public sealed class AdminAnnouncementsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<IActionResult> Delete(int id)
     {
-        var result = await adminService.DeleteAsync(id);
+        var result = await adminService.DeleteAsync(id, CurrentCmsUser);
         return result.Succeeded ? NoContent() : Failure(result);
     }
 
@@ -79,7 +80,7 @@ public sealed class AdminAnnouncementsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<ActionResult<AdminAnnouncementResponse>> Publish(int id)
     {
-        var result = await adminService.PublishAsync(id);
+        var result = await adminService.PublishAsync(id, CurrentCmsUser);
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
 
@@ -91,7 +92,7 @@ public sealed class AdminAnnouncementsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<ActionResult<AdminAnnouncementResponse>> Withdraw(int id)
     {
-        var result = await adminService.WithdrawAsync(id);
+        var result = await adminService.WithdrawAsync(id, CurrentCmsUser);
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
 
@@ -113,7 +114,7 @@ public sealed class AdminAnnouncementsController(
     {
         var image = request.Image!; // [Required]: bez datoteke ovdje se ni ne stigne (400)
         await using var content = image.OpenReadStream();
-        var result = await imageService.SetAsync(id, content, image.Length);
+        var result = await imageService.SetAsync(id, CurrentCmsUser, content, image.Length);
         return result.Succeeded ? Ok(result.Value) : Failure(result);
     }
 
@@ -124,9 +125,12 @@ public sealed class AdminAnnouncementsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<IActionResult> DeleteImage(int id)
     {
-        var result = await imageService.RemoveAsync(id);
+        var result = await imageService.RemoveAsync(id, CurrentCmsUser);
         return result.Succeeded ? NoContent() : Failure(result);
     }
+
+    /// <summary>Prijavljeni Urednik ili Admin; uloga iz kolačića, kao i ID.</summary>
+    private CmsUser CurrentCmsUser => new(UserId, User.IsInRole(Roles.Admin));
 
     /// <summary>Rezerva za zaglavlja multiparta (granice, naziv polja): datoteka od točno 2 MB mora proći.</summary>
     private const long MultipartOverheadBytes = 64 * 1024;

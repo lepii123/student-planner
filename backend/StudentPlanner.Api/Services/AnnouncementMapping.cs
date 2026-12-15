@@ -24,13 +24,13 @@ public static class AnnouncementMapping
 
     public static readonly Expression<Func<Announcement, AdminAnnouncementListItemResponse>> ToAdminListItem =
         a => new AdminAnnouncementListItemResponse(
-            a.Id, a.Title, a.Slug, a.Category!.Name, a.Author!.DisplayName, a.Status, a.PublishedAtUtc,
-            a.UpdatedAtUtc);
+            a.Id, a.Title, a.Slug, a.Category!.Name, a.AuthorId, a.Author!.DisplayName, a.Status,
+            a.PublishedAtUtc, a.UpdatedAtUtc);
 
     public static readonly Expression<Func<Announcement, AdminAnnouncementResponse>> ToAdminResponse =
         a => new AdminAnnouncementResponse(
             a.Id, a.Title, a.Slug, a.Summary, a.Content, ImageUrl(a.ImagePath), a.CategoryId, a.Category!.Name,
-            a.Author!.DisplayName, a.Status, a.PublishedAtUtc, a.CreatedAtUtc, a.UpdatedAtUtc);
+            a.AuthorId, a.Author!.DisplayName, a.Status, a.PublishedAtUtc, a.CreatedAtUtc, a.UpdatedAtUtc);
 
     /// <summary>
     /// Ime datoteke → adresa slike (D53). Poziva se u zadnjem Selectu, pa ga EF izvrši u memoriji

@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import type { Notice } from '@/components/shared/FormAlert'
+import { useAuthenticatedUser } from '@/features/auth/useAuthenticatedUser'
 import { backState } from '@/lib/backTarget'
 import { AdminAnnouncementRow } from './AdminAnnouncementRow'
 import type { AdminAnnouncementListItem } from './adminAnnouncementsApi'
 import { deleteAnnouncementError, statusChangeError } from './announcementErrors'
+import { canModifyAnnouncement } from './announcementPermissions'
 import { useAdminAnnouncementMutations } from './useAdminAnnouncementMutations'
 
 type AdminAnnouncementTableProps = {
@@ -18,6 +20,7 @@ type AdminAnnouncementTableProps = {
 export function AdminAnnouncementTable({ items, onNotice }: AdminAnnouncementTableProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const user = useAuthenticatedUser()
   const { publish, withdraw, remove } = useAdminAnnouncementMutations()
   // Zapis ostaje zapamćen i dok se prozor zatvara (animacija), pa tekst ne "preskoči".
   const [toDelete, setToDelete] = useState<{
@@ -94,6 +97,7 @@ export function AdminAnnouncementTable({ items, onNotice }: AdminAnnouncementTab
                 key={announcement.id}
                 announcement={announcement}
                 backState={back}
+                canModify={canModifyAnnouncement(announcement.authorId, user)}
                 busy={busy}
                 onEdit={() => navigate(`/admin/announcements/${announcement.id}`, { state: back })}
                 onPublish={() => changeStatus(announcement, 'publish')}

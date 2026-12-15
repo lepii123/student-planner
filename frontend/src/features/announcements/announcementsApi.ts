@@ -23,15 +23,19 @@ export type AnnouncementListItem = {
  */
 export type Announcement = AnnouncementListItem & { content: string; imageUrl: string | null }
 
-/** Upit popisa: slug kategorije (undefined = sve) i stranica. */
-export type AnnouncementQuery = { category?: string; page: number }
+/** Upit popisa: slug kategorije (undefined = sve), pretraga (D64) i stranica. */
+export type AnnouncementQuery = { category?: string; search?: string; page: number }
 
 export const ANNOUNCEMENT_PAGE_SIZE = 10
 
-/** AnnouncementQuery → "?category=…&page=2&pageSize=10". */
+/** Granica backenda (AnnouncementFilter.SearchMaxLength); isto vrijedi i za CMS. */
+export const ANNOUNCEMENT_SEARCH_MAX_LENGTH = 100
+
+/** AnnouncementQuery → "?category=…&search=…&page=2&pageSize=10". */
 export function announcementQueryString(query: AnnouncementQuery): string {
   const params = new URLSearchParams()
   if (query.category) params.set('category', query.category)
+  if (query.search) params.set('search', query.search)
   params.set('page', String(query.page))
   params.set('pageSize', String(ANNOUNCEMENT_PAGE_SIZE))
   return `?${params.toString()}`

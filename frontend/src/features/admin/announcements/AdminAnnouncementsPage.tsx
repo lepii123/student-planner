@@ -6,23 +6,29 @@ import { ErrorState } from '@/components/shared/ErrorState'
 import { FormAlert, type Notice } from '@/components/shared/FormAlert'
 import { PageLoader } from '@/components/shared/PageLoader'
 import { Pagination } from '@/components/shared/Pagination'
+import { SearchForm } from '@/components/shared/SearchForm'
 import { Button } from '@/components/ui/button'
+import { ANNOUNCEMENT_SEARCH_MAX_LENGTH } from '@/features/announcements/announcementsApi'
+import { useAuthenticatedUser } from '@/features/auth/useAuthenticatedUser'
 import { backState } from '@/lib/backTarget'
 import { AdminAnnouncementStatusFilter } from './AdminAnnouncementStatusFilter'
 import { AdminAnnouncementTable } from './AdminAnnouncementTable'
 import { ADMIN_ANNOUNCEMENT_PAGE_SIZE, type AdminAnnouncementQuery } from './adminAnnouncementsApi'
+import { canManageCategories } from './announcementPermissions'
 import { adminAnnouncementQueryToParams, parseAdminAnnouncementQuery } from './announcementStatus'
 import { CategoryManager } from './CategoryManager'
 import { useAdminAnnouncements } from './useAdminAnnouncements'
 
 /**
  * Uređivanje obavijesti (PLAN 6.4, D52): sve obavijesti svih statusa, zadnje mijenjane prve
- * (D50), filtar statusa i stranica u adresi, a desno kartica kategorija.
+ * (D50), pretraga, filtar statusa i stranica u adresi, a desno kartica kategorija (samo Admin, D64).
  */
 export function AdminAnnouncementsPage() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const user = useAuthenticatedUser()
+  const showCategories = canManageCategories(user)
   const query = parseAdminAnnouncementQuery(params)
   const announcementsQuery = useAdminAnnouncements(query)
   // Ishod zadnje radnje iz izbornika retka; nestaje kad se promijeni filtar ili stranica.
@@ -59,11 +65,23 @@ export function AdminAnnouncementsPage() {
         </Button>
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-6">
+      <div
+        className={
+          showCategories ? 'grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-6' : 'max-w-5xl'
+        }
+      >
         <section aria-label="Obavijesti" className="flex flex-col gap-4">
+          <SearchForm
+            key={query.search ?? ''}
+            initialValue={query.search ?? ''}
+            label="Traži obavijesti po naslovu ili sadržaju"
+            placeholder="Traži po naslovu ili sadržaju…"
+            maxLength={ANNOUNCEMENT_SEARCH_MAX_LENGTH}
+            onSearch={(search) => setQuery({ ...query, search: search || undefined, page: 1 })}
+          />
           <AdminAnnouncementStatusFilter
             selected={query.status}
-            onChange={(status) => setQuery({ status, page: 1 })}
+            onChange={(status) => setQuery({ ...query, status, page: 1 })}
           />
           {notice && <FormAlert variant={notice.variant}>{notice.text}</FormAlert>}
           {announcementsQuery.isPending ? (
@@ -74,7 +92,14 @@ export function AdminAnnouncementsPage() {
               onRetry={() => announcementsQuery.refetch()}
             />
           ) : announcementsQuery.data.items.length === 0 ? (
-            query.status ? (
+            query.search ? (
+              <EmptyState
+                icon={SearchX}
+                title="Nema rezultata pretrage"
+                description={`Nijedna obavijest${query.status ? ' s ovim statusom' : ''} ne sadrži „${query.search}“. Pokušaj s drugim pojmom.`}
+                action={{ label: 'Prikaži sve', onClick: () => setQuery({ page: 1 }) }}
+              />
+            ) : query.status ? (
               <EmptyState
                 icon={SearchX}
                 title="Nema obavijesti s ovim statusom"
@@ -105,7 +130,7 @@ export function AdminAnnouncementsPage() {
           )}
         </section>
 
-        <CategoryManager />
+        {showCategories && <CategoryManager />}
       </div>
     </div>
   )

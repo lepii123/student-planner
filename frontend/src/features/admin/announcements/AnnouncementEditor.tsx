@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { BackLink } from '@/components/shared/BackLink'
 import { FormAlert, type Notice } from '@/components/shared/FormAlert'
+import { useAuthenticatedUser } from '@/features/auth/useAuthenticatedUser'
 import { backState, type BackTarget } from '@/lib/backTarget'
 import { readStateString } from '@/lib/locationState'
 import type { AdminAnnouncement, AdminCategory } from './adminAnnouncementsApi'
 import { AnnouncementForm } from './AnnouncementForm'
 import { AnnouncementImageField } from './AnnouncementImageField'
 import { statusChangeError } from './announcementErrors'
+import { canManageCategories, canModifyAnnouncement } from './announcementPermissions'
+import { AnnouncementReadOnly } from './AnnouncementReadOnly'
 import { AnnouncementStatusActions } from './AnnouncementStatusActions'
 import { useAdminAnnouncementMutations } from './useAdminAnnouncementMutations'
 
@@ -24,11 +27,13 @@ const CREATED_NOTICE = 'created'
 /**
  * Uređivanje obavijesti (D52): naslov stranice, status s objavom/povlačenjem i forma.
  * Nakon spremanja nove obavijesti adresa postaje /admin/announcements/{id}, pa osvježavanje
- * stranice ne stvara još jednu.
+ * stranice ne stvara još jednu. Tuđu obavijest Urednik samo čita (D64).
  */
 export function AnnouncementEditor({ announcement, categories, back }: AnnouncementEditorProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const user = useAuthenticatedUser()
+  const readOnly = announcement !== undefined && !canModifyAnnouncement(announcement.authorId, user)
   const { publish, withdraw } = useAdminAnnouncementMutations()
   const [dirty, setDirty] = useState(false)
   const [notice, setNotice] = useState<Notice | undefined>(() =>
@@ -83,6 +88,16 @@ export function AnnouncementEditor({ announcement, categories, back }: Announcem
     })
   }
 
+  if (readOnly) {
+    return (
+      <div className="flex max-w-3xl flex-col gap-6">
+        <BackLink {...back} />
+        <h1 className="text-2xl font-semibold">Pregled obavijesti</h1>
+        <AnnouncementReadOnly announcement={announcement} />
+      </div>
+    )
+  }
+
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <BackLink {...back} />
@@ -105,7 +120,9 @@ export function AnnouncementEditor({ announcement, categories, back }: Announcem
       {notice && <FormAlert variant={notice.variant}>{notice.text}</FormAlert>}
       {categories.length === 0 && (
         <FormAlert variant="error">
-          Nema nijedne kategorije. Dodaj je na stranici Uređivanje obavijesti, pa se vrati ovdje.
+          {canManageCategories(user)
+            ? 'Nema nijedne kategorije. Dodaj je na stranici Uređivanje obavijesti, pa se vrati ovdje.'
+            : 'Nema nijedne kategorije. Zamoli administratora da je doda, pa se vrati ovdje.'}
         </FormAlert>
       )}
 

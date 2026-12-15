@@ -21,6 +21,8 @@ public sealed class ServiceResult<T> : ServiceResult
     // statičke metode se ne nadjačavaju nego skrivaju.)
     public static new ServiceResult<T> NotFound() => new(ServiceStatus.NotFound);
 
+    public static new ServiceResult<T> Forbidden() => new(ServiceStatus.Forbidden);
+
     public static new ServiceResult<T> Conflict(string detail) => new(ServiceStatus.Conflict, detail: detail);
 
     /// <summary>400 s jednom porukom uz polje (field = naziv svojstva u zahtjevu, npr. "EndDate").</summary>

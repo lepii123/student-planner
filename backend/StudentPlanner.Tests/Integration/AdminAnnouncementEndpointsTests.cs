@@ -6,7 +6,10 @@ using StudentPlanner.Api.Models;
 
 namespace StudentPlanner.Tests.Integration;
 
-/// <summary>CMS obavijesti (PLAN 9.2, 10.2, D49, D50): samo Urednik i Admin, svi statusi.</summary>
+/// <summary>
+/// CMS obavijesti (PLAN 9.2, 10.2, D49, D50): samo Urednik i Admin, svi statusi. Tko smije mijenjati
+/// tuđu obavijest: AnnouncementOwnershipTests (D64).
+/// </summary>
 [Collection(IntegrationCollection.Name)]
 public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory factory)
 {
@@ -16,7 +19,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task Create_DraftWithSlugAndAuthor(string role)
     {
         var client = await TestUsers.LoggedInClientAsync(factory, role);
-        var category = await AnnouncementCategoryApi.CreateAsync(client);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var title = "Upisi u ljetni semestar " + Guid.NewGuid().ToString("N")[..6];
 
         var response = await AnnouncementApi.PostAsync(client, AnnouncementApi.Request(
@@ -36,7 +39,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task Create_SameTitle_GetsSuffix_AndUpdateKeepsSlug()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var title = "Isti naslov " + Guid.NewGuid().ToString("N")[..6];
         var first = await AnnouncementApi.CreateAsync(editor, category.Id, title);
         var second = await AnnouncementApi.CreateAsync(editor, category.Id, title);
@@ -68,7 +71,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task Create_MissingOrShortFields_Returns400(string title, string summary, string content)
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
 
         var response = await AnnouncementApi.PostAsync(editor, AnnouncementApi.Request(category.Id, title, summary, content));
 
@@ -79,7 +82,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task Create_TooLongTitle_Returns400()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var title = new string('a', AnnouncementConfiguration.TitleMaxLength + 1);
 
         var response = await AnnouncementApi.PostAsync(editor, AnnouncementApi.Request(category.Id, title));
@@ -91,7 +94,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task Update_InvalidFields_Returns400AndKeepsAnnouncement()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var announcement = await AnnouncementApi.CreateAsync(editor, category.Id, "Izvorni naslov");
         var url = AnnouncementApi.AdminItemUrl(announcement.Id);
 
@@ -106,7 +109,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task Create_TooLongContent_Returns400()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var content = new string('a', SaveAnnouncementRequest.ContentMaxLength + 1);
 
         var response = await AnnouncementApi.PostAsync(editor, AnnouncementApi.Request(category.Id, content: content));
@@ -119,7 +122,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     {
         // 10 000 znakova po 4 bajta (emoji je 2 UTF-16 znaka, pa 5 000 emojija) stane u stupac "text".
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var content = string.Concat(Enumerable.Repeat("😀", SaveAnnouncementRequest.ContentMaxLength / 2));
 
         var response = await AnnouncementApi.PostAsync(editor, AnnouncementApi.Request(category.Id, content: content));
@@ -132,7 +135,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task StatusTransitions_PublishWithdrawRepublish_AndConflicts()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var draft = await AnnouncementApi.CreateAsync(editor, category.Id);
 
         Assert.Equal(HttpStatusCode.Conflict, (await AnnouncementApi.WithdrawAsync(editor, draft.Id)).StatusCode);
@@ -155,7 +158,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task Conflict_IsProblemDetails()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var draft = await AnnouncementApi.CreateAsync(editor, (await AnnouncementCategoryApi.CreateAsync(editor)).Id);
+        var draft = await AnnouncementApi.CreateAsync(editor, (await AnnouncementCategoryApi.AddAsync(factory.Services)).Id);
 
         var response = await AnnouncementApi.WithdrawAsync(editor, draft.Id);
 
@@ -164,28 +167,10 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     }
 
     [Fact]
-    public async Task OtherEditor_CanEditAndDelete_AnyStatus()
-    {
-        var author = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(author);
-        var announcement = await AnnouncementApi.CreatePublishedAsync(author, category.Id);
-        var otherEditor = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
-
-        var updated = await otherEditor.PutAsJsonAsync(
-            AnnouncementApi.AdminItemUrl(announcement.Id), AnnouncementApi.Request(category.Id, "Ispravljeno"));
-        var deleted = await otherEditor.DeleteAsync(AnnouncementApi.AdminItemUrl(announcement.Id));
-
-        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
-        Assert.Equal(AnnouncementStatus.Published, (await updated.Content.ReadFromJsonAsync<AdminAnnouncementResponse>())!.Status);
-        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await author.GetAsync(AnnouncementApi.AdminItemUrl(announcement.Id))).StatusCode);
-    }
-
-    [Fact]
     public async Task AdminList_AllStatuses_RecentlyChangedFirst_FilterByStatus()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var draft = await AnnouncementApi.CreateAsync(editor, category.Id, "Skica");
         var published = await AnnouncementApi.CreatePublishedAsync(editor, category.Id, "Objavljena");
         var withdrawn = await AnnouncementApi.CreatePublishedAsync(editor, category.Id, "Povučena");
@@ -224,7 +209,7 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     public async Task UnknownId_Returns404()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var url = AnnouncementApi.AdminItemUrl(999_999);
 
         Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(url)).StatusCode);
@@ -238,22 +223,22 @@ public sealed class AdminAnnouncementEndpointsTests(TestWebApplicationFactory fa
     [Fact]
     public async Task CategoryWithAnnouncement_CannotBeDeleted()
     {
-        var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
-        var announcement = await AnnouncementApi.CreateAsync(editor, category.Id);
+        var admin = await TestUsers.LoggedInClientAsync(factory, Roles.Admin); // kategorije briše samo Admin (D64)
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
+        var announcement = await AnnouncementApi.CreateAsync(admin, category.Id);
         var categoryUrl = $"{AnnouncementCategoryApi.AdminUrl}/{category.Id}";
 
-        Assert.Equal(HttpStatusCode.Conflict, (await editor.DeleteAsync(categoryUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync(categoryUrl)).StatusCode);
 
-        (await editor.DeleteAsync(AnnouncementApi.AdminItemUrl(announcement.Id))).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.NoContent, (await editor.DeleteAsync(categoryUrl)).StatusCode);
+        (await admin.DeleteAsync(AnnouncementApi.AdminItemUrl(announcement.Id))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(categoryUrl)).StatusCode);
     }
 
     [Fact]
     public async Task AsStudent_Returns403_AndChangesNothing()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var draft = await AnnouncementApi.CreateAsync(editor, category.Id);
         var student = await TestUsers.LoggedInClientAsync(factory);
         var url = AnnouncementApi.AdminItemUrl(draft.Id);

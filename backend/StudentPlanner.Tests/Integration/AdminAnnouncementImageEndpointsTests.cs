@@ -184,7 +184,7 @@ public sealed class AdminAnnouncementImageEndpointsTests(TestWebApplicationFacto
     public async Task ServedImage_LoggedIn_WithTypeAndNosniff_ReadingDetailHasUrl()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         var published = await AnnouncementApi.CreatePublishedAsync(editor, category.Id, "Sa slikom " + Guid.NewGuid().ToString("N")[..6]);
         var imageUrl = (await TestImages.UploadOkAsync(editor, published.Id)).ImageUrl!;
         var student = await TestUsers.LoggedInClientAsync(factory);
@@ -223,7 +223,7 @@ public sealed class AdminAnnouncementImageEndpointsTests(TestWebApplicationFacto
     private async Task<(HttpClient Editor, AdminAnnouncementResponse Announcement)> DraftAsync()
     {
         var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var category = await AnnouncementCategoryApi.AddAsync(factory.Services);
         return (editor, await AnnouncementApi.CreateAsync(editor, category.Id));
     }
 

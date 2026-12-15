@@ -26,6 +26,21 @@ public static class AnnouncementCategoryApi
         return (await response.Content.ReadFromJsonAsync<AdminCategoryResponse>())!;
     }
 
+    /// <summary>
+    /// Nova kategorija upisana izravno u bazu: kategorije stvara samo Admin (D64), a testovi
+    /// obavijesti rade kao Urednik i ne trebaju zbog toga prijavljivati još jednog korisnika.
+    /// </summary>
+    public static async Task<AdminCategoryResponse> AddAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var name = NewName();
+        var category = new AnnouncementCategory { Name = name, Slug = $"kategorija-{Guid.NewGuid():N}" };
+        db.AnnouncementCategories.Add(category);
+        await db.SaveChangesAsync();
+        return new AdminCategoryResponse(category.Id, category.Name, category.Slug, 0);
+    }
+
     public static async Task<IReadOnlyList<AdminCategoryResponse>> AdminListAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<List<AdminCategoryResponse>>(AdminUrl))!;
 

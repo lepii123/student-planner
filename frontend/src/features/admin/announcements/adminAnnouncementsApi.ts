@@ -11,6 +11,8 @@ export type AdminAnnouncementListItem = {
   title: string
   slug: string
   categoryName: string
+  /** Autor; Urednik mijenja samo svoje obavijesti (D64). */
+  authorId: string
   authorName: string
   status: AnnouncementStatus
   /** Zadnja objava (UTC) ili null ako nikad nije objavljena. */
@@ -39,18 +41,19 @@ export type SaveAnnouncementRequest = {
 /** Kategorija u CMS-u, s brojem obavijesti svih statusa (backend: AdminCategoryResponse). */
 export type AdminCategory = { id: number; name: string; slug: string; announcementCount: number }
 
-/** Upit CMS popisa: status (undefined = svi) i stranica. */
-export type AdminAnnouncementQuery = { status?: AnnouncementStatus; page: number }
+/** Upit CMS popisa: status (undefined = svi), pretraga (D64) i stranica. */
+export type AdminAnnouncementQuery = { status?: AnnouncementStatus; search?: string; page: number }
 
 export const ADMIN_ANNOUNCEMENT_PAGE_SIZE = 20
 
 const URL = '/admin/announcements'
 const CATEGORIES_URL = '/admin/announcement-categories'
 
-/** AdminAnnouncementQuery → "?status=draft&page=2&pageSize=20". */
+/** AdminAnnouncementQuery → "?status=draft&search=…&page=2&pageSize=20". */
 export function adminAnnouncementQueryString(query: AdminAnnouncementQuery): string {
   const params = new URLSearchParams()
   if (query.status) params.set('status', query.status)
+  if (query.search) params.set('search', query.search)
   params.set('page', String(query.page))
   params.set('pageSize', String(ADMIN_ANNOUNCEMENT_PAGE_SIZE))
   return `?${params.toString()}`

@@ -6,8 +6,8 @@ using StudentPlanner.Api.Models;
 namespace StudentPlanner.Tests.Integration;
 
 /// <summary>
-/// Kategorije obavijesti (PLAN 8.1, 8.3, 9.2, 10.2, D48): čitanje za sve prijavljene, CMS samo
-/// za Urednika i Admina.
+/// Kategorije obavijesti (PLAN 8.1, 8.3, 9.2, 10.2, D48, D64): čitanje za sve prijavljene, CMS
+/// popis Urednik i Admin, a izmjene samo Admin.
 /// </summary>
 [Collection(IntegrationCollection.Name)]
 public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory factory)
@@ -24,12 +24,10 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
         Assert.Contains(categories, c => c is { Name: "Rokovi i upisi", Slug: "rokovi-i-upisi" });
     }
 
-    [Theory]
-    [InlineData(Roles.Editor)]
-    [InlineData(Roles.Admin)]
-    public async Task Create_AsEditorOrAdmin_Returns201WithSlug(string role)
+    [Fact]
+    public async Task Create_AsAdmin_Returns201WithSlug()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, role);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var name = "Učenje " + Guid.NewGuid().ToString("N")[..8];
 
         var response = await AnnouncementCategoryApi.PostAsync(client, "  " + name + "  ");
@@ -47,7 +45,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Create_SameSlugDifferentName_GetsSuffix()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var name = AnnouncementCategoryApi.NewName("Rokovi");
 
         var first = await AnnouncementCategoryApi.CreateAsync(client, name + "!");
@@ -63,7 +61,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [InlineData("!!")]
     public async Task Create_InvalidName_Returns400(string name)
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
 
         var response = await AnnouncementCategoryApi.PostAsync(client, name);
 
@@ -73,7 +71,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Create_TooLongName_Returns400()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
 
         var response = await AnnouncementCategoryApi.PostAsync(client, new string('a', 51));
 
@@ -83,7 +81,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Create_DuplicateNameIgnoringCase_Returns400()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var existing = await AnnouncementCategoryApi.CreateAsync(client);
 
         var response = await AnnouncementCategoryApi.PostAsync(client, existing.Name.ToUpperInvariant());
@@ -95,7 +93,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     public async Task Create_DuplicateNameIgnoringDiacritics_Returns400()
     {
         // Collation baze ne razlikuje dijakritike: "ucenje" je isti naziv kao "učenje" (D48).
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var existing = await AnnouncementCategoryApi.CreateAsync(client, AnnouncementCategoryApi.NewName("Učenje"));
 
         var response = await AnnouncementCategoryApi.PostAsync(client, existing.Name.Replace('č', 'c'));
@@ -106,7 +104,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Update_RenamesAndKeepsSlug()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var category = await AnnouncementCategoryApi.CreateAsync(client);
         var newName = AnnouncementCategoryApi.NewName("Novo ime");
 
@@ -121,7 +119,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Update_SameNameOnItself_Allowed()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var category = await AnnouncementCategoryApi.CreateAsync(client);
 
         var response = await client.PutAsJsonAsync(
@@ -133,7 +131,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Update_NameOfOtherCategory_Returns400()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var first = await AnnouncementCategoryApi.CreateAsync(client);
         var second = await AnnouncementCategoryApi.CreateAsync(client);
 
@@ -146,7 +144,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Update_NameWithoutLettersOrDigits_Returns400()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var category = await AnnouncementCategoryApi.CreateAsync(client);
 
         var response = await client.PutAsJsonAsync(
@@ -158,7 +156,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task UnknownId_Returns404()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var url = $"{AnnouncementCategoryApi.AdminUrl}/999999";
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(url)).StatusCode);
@@ -182,7 +180,7 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task Delete_WithAnnouncements_Returns409AndKeepsCategory()
     {
-        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var client = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
         var category = await AnnouncementCategoryApi.CreateAsync(client);
         await AnnouncementCategoryApi.AddAnnouncementAsync(factory.Services, category.Id);
 
@@ -197,8 +195,8 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
     [Fact]
     public async Task AdminEndpoints_AsStudent_Return403()
     {
-        var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
-        var category = await AnnouncementCategoryApi.CreateAsync(editor);
+        var admin = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
+        var category = await AnnouncementCategoryApi.CreateAsync(admin);
         var student = await TestUsers.LoggedInClientAsync(factory);
         var url = $"{AnnouncementCategoryApi.AdminUrl}/{category.Id}";
 
@@ -212,7 +210,28 @@ public sealed class AnnouncementCategoryEndpointsTests(TestWebApplicationFactory
         };
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
-        Assert.Equal(category.Name, (await AnnouncementCategoryApi.AdminListAsync(editor)).Single(c => c.Id == category.Id).Name);
+        Assert.Equal(category.Name, (await AnnouncementCategoryApi.AdminListAsync(admin)).Single(c => c.Id == category.Id).Name);
+    }
+
+    [Fact]
+    public async Task AdminEndpoints_AsEditor_ReadOnly()
+    {
+        var admin = await TestUsers.LoggedInClientAsync(factory, Roles.Admin);
+        var category = await AnnouncementCategoryApi.CreateAsync(admin);
+        var editor = await TestUsers.LoggedInClientAsync(factory, Roles.Editor);
+        var url = $"{AnnouncementCategoryApi.AdminUrl}/{category.Id}";
+
+        Assert.Equal(HttpStatusCode.OK, (await editor.GetAsync(AnnouncementCategoryApi.AdminUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await editor.GetAsync(url)).StatusCode);
+        var changes = new[]
+        {
+            await AnnouncementCategoryApi.PostAsync(editor, AnnouncementCategoryApi.NewName()),
+            await editor.PutAsJsonAsync(url, new SaveCategoryRequest("Preimenovano")),
+            await editor.DeleteAsync(url),
+        };
+
+        Assert.All(changes, r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
+        Assert.Equal(category.Name, (await AnnouncementCategoryApi.AdminListAsync(admin)).Single(c => c.Id == category.Id).Name);
     }
 
     [Fact]

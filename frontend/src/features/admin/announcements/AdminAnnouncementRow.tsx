@@ -9,6 +9,7 @@ type AdminAnnouncementRowProps = {
   announcement: AdminAnnouncementListItem
   /** Stanje za povratak s uređivanja na ovaj popis (isti status i stranica). */
   backState: BackState
+  canModify: boolean
   busy: boolean
   onEdit: () => void
   onPublish: () => void
@@ -21,6 +22,7 @@ type AdminAnnouncementRowProps = {
 export function AdminAnnouncementRow({
   announcement,
   backState,
+  canModify,
   busy,
   ...actions
 }: AdminAnnouncementRowProps) {
@@ -47,6 +49,7 @@ export function AdminAnnouncementRow({
         <AdminAnnouncementMenu
           title={announcement.title}
           status={announcement.status}
+          canModify={canModify}
           busy={busy}
           {...actions}
         />
