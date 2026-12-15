@@ -92,6 +92,7 @@ npx @usebruno/cli run --env Local
 | Zaključavanje nakon 5 krivih lozinki, rate limit prijave i registracije (`429`) | `LoginLockoutTests`, `AuthRateLimitTests` |
 | JSON Schema za `POST /tasks` (valjan i nevaljan zahtjev) | `JsonSchemaValidatorTests`, `TaskSchemaTests` |
 | Urednik ne može mijenjati tuđu obavijest (`403`, nepostojeća `404`); kategorije mijenja samo Admin (D64) | `AnnouncementOwnershipTests`, `AnnouncementCategoryEndpointsTests` (`AdminEndpoints_AsEditor_ReadOnly`), `AnnouncementRulesTests` (`CanModify_AuthorOrAdmin`) |
+| Promjena lozinke traži trenutnu lozinku i odjavljuje sve sesije (D65) | `PasswordChangeTests` |
 | Upload slike: vrsta po stvarnim bajtovima, veličina, samo Urednik/Admin | `ImageFileRulesTests`, `AdminAnnouncementImageEndpointsTests` |
 | Google OAuth: `state` vezan uz korisnika, istek, tuđi ili ponovljeni `state` | `GoogleOAuthStateTests`, `GoogleCalendarConnectTests` |
 | Greške bez internih detalja (baza nedostupna → `503` bez poruke drivera) | `HealthEndpointTests` |
@@ -143,6 +144,7 @@ u [Nađeni problemi](#nađeni-problemi) i popravlja zasebnim commitom.
 - [x] Odjava iz izbornika korisnika → početna/prijava; „natrag“ u pregledniku ne prikazuje privatne podatke.
 - [x] Osvježavanje (`F5`) na `/app/calendar` i `/app/tasks/<id>` ostaje na istoj stranici (D62).
 - [x] Nepostojeća adresa (npr. `/nesto`) → stranica „Stranica ne postoji“.
+- [ ] `/about` — „O projektu“ (svrha, uloge, tehnologije); poveznica u zaglavlju i podnožju početne (D65).
 
 ### Student (demo račun `student@studentplanner.hr`)
 
@@ -177,6 +179,7 @@ u [Nađeni problemi](#nađeni-problemi) i popravlja zasebnim commitom.
 - [x] Google povezan: sivi događaji s oznakom „G“, klik otvara detalje i „Otvori u Google Calendaru“.
 - [x] Google nije povezan: sivi redak „Google Calendar nije povezan.“ s poveznicom na Postavke.
 - [x] Klik na datum u zaglavlju tjedna ili na broj dana u mjesecu otvara dnevni prikaz tog dana.
+- [ ] Google povezan: iznad kalendara „Google Calendar: podaci dohvaćeni …“; unutar 5 min (cache) se vrijeme ne mijenja (D65).
 
 **Ocjene (`/app/grades`)**
 - [x] Prosjek (semestar i ukupno), ECTS ostvaren/upisan; pali (1) i neocijenjeni se ne broje u prosjek.
@@ -192,6 +195,9 @@ u [Nađeni problemi](#nađeni-problemi) i popravlja zasebnim commitom.
 - [x] Promjena zone: upozorenje ako se razlikuje od zone računala, „Koristi zonu računala“ radi.
 - [x] Google: „Poveži“ → Google → povratak s porukom „Google Calendar je povezan.“; „Odspoji“ uz potvrdu.
 - [x] „Odustani“ na Googleovoj stranici → poruka da je povezivanje otkazano.
+- [x] Lozinka (na novom računu): kriva trenutna → poruka uz polje; nova ista kao trenutna ili bez broja →
+      poruka; uspjeh → prijava s porukom „Lozinka je promijenjena…“, stara lozinka ne prolazi, nova prolazi;
+      druga sesija (drugi preglednik) unutar minute traži prijavu (D65).
 
 ### Urednik (`urednik@studentplanner.hr`)
 

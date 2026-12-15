@@ -119,9 +119,7 @@ export function CalendarPage() {
         </div>
       )}
       {/* Kod greške (i pozadinskog osvježavanja) vidi se samo crvena poruka, D60. */}
-      {calendar.data && !calendar.isError && (
-        <GoogleSourceNotice status={calendar.data.sources.google} />
-      )}
+      {calendar.data && !calendar.isError && <GoogleSourceNotice sources={calendar.data.sources} />}
       {isEmpty && (
         <p className="text-sm text-muted-foreground">
           U ovom razdoblju nema ničega. Klikni ili povuci po kalendaru za novi događaj.

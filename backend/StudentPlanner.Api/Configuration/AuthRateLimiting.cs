@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace StudentPlanner.Api.Configuration;
 
 /// <summary>
-/// Rate limiting za /auth/login i /auth/register (PLAN 10.1): ugrađeni ASP.NET rate limiter,
+/// Rate limiting za /auth/login, /auth/register i PUT /auth/me/password (PLAN 10.1, D65): ugrađeni ASP.NET rate limiter,
 /// fiksni prozor po IP adresi. Prekoračenje vraća 429 ProblemDetails.
 /// </summary>
 public static class AuthRateLimiting

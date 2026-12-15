@@ -16,6 +16,14 @@ export const displayNameSchema = z
   .min(1, 'Upiši ime.')
   .max(100, 'Ime može imati najviše 100 znakova.')
 
+/** Pravila nove lozinke (PLAN 10.1): kod registracije i promjene lozinke (D65). */
+export const passwordRulesSchema = z
+  .string()
+  .min(8, PASSWORD_RULES_MESSAGE)
+  .max(100, 'Lozinka može imati najviše 100 znakova.')
+  .regex(/\p{L}/u, PASSWORD_RULES_MESSAGE)
+  .regex(/\d/, PASSWORD_RULES_MESSAGE)
+
 /** Prijava: samo da polja nisu prazna; sve ostalo provjerava server. */
 export const loginSchema = z.object({
   email: z.string().trim().min(1, 'Upiši e-mail.'),
@@ -38,12 +46,7 @@ export const registerSchema = z
       .max(256, 'E-mail može imati najviše 256 znakova.')
       .regex(EMAIL_ALLOWED_CHARACTERS, EMAIL_CHARACTERS_MESSAGE)
       .pipe(z.email('Upiši ispravan e-mail, npr. ana@primjer.hr.')),
-    password: z
-      .string()
-      .min(8, PASSWORD_RULES_MESSAGE)
-      .max(100, 'Lozinka može imati najviše 100 znakova.')
-      .regex(/\p{L}/u, PASSWORD_RULES_MESSAGE)
-      .regex(/\d/, PASSWORD_RULES_MESSAGE),
+    password: passwordRulesSchema,
     confirmPassword: z.string().min(1, 'Ponovi lozinku.'),
   })
   .refine((values) => values.password === values.confirmPassword, {

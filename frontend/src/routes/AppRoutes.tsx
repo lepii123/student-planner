@@ -7,6 +7,7 @@ import { AnnouncementDetailPage } from '@/features/announcements/AnnouncementDet
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
 import { GradesPage } from '@/features/grades/GradesPage'
+import { AboutPage } from '@/features/about/AboutPage'
 import { LandingPage } from '@/features/landing/LandingPage'
 import { SemestersPage } from '@/features/semesters/SemestersPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -36,6 +37,7 @@ export function AppRoutes() {
         <Route element={<GuestRoute />}>
           <Route element={<LandingLayout />}>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/about" element={<AboutPage />} />
           </Route>
           <Route element={<AuthLayout />}>
             <Route path="/login" element={<LoginPage />} />

@@ -7,7 +7,7 @@ using StudentPlanner.Api.Services;
 
 namespace StudentPlanner.Api.Controllers;
 
-/// <summary>Registracija, prijava, odjava, trenutni korisnik i profil (PLAN 9.2, 10.1, D61).</summary>
+/// <summary>Registracija, prijava, odjava, trenutni korisnik, profil i lozinka (PLAN 9.2, 10.1, D61, D65).</summary>
 [ApiController]
 [Route("api/v1/auth")]
 public sealed class AuthController(AuthService authService) : ControllerBase
@@ -129,5 +129,42 @@ public sealed class AuthController(AuthService authService) : ControllerBase
                 statusCode: StatusCodes.Status409Conflict,
                 detail: "The profile was changed by another request."),
         };
+    }
+
+    /// <summary>
+    /// Promjena lozinke (D65): kriva trenutna lozinka ili nova koja ne zadovoljava pravila → 400 uz
+    /// polje; uspjeh → 204 i odjava (kolačić se briše), ostale sesije prestaju vrijediti. Rate limit
+    /// kao prijava, da se trenutna lozinka ne može pogađati.
+    /// </summary>
+    [HttpPut("me/password")]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
+    {
+        var result = await authService.ChangePasswordAsync(User, request);
+        switch (result.Status)
+        {
+            case PasswordChangeStatus.Changed:
+                return NoContent();
+            case PasswordChangeStatus.UserNotFound:
+                return Problem(statusCode: StatusCodes.Status401Unauthorized);
+            case PasswordChangeStatus.Conflict:
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    detail: "The account was changed by another request.");
+            default:
+                foreach (var (field, messages) in result.Errors!)
+                {
+                    foreach (var message in messages)
+                    {
+                        ModelState.AddModelError(field, message);
+                    }
+                }
+                return ValidationProblem(ModelState);
+        }
     }
 }

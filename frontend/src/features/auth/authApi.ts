@@ -41,6 +41,14 @@ export function updateProfile(request: UpdateProfileRequest): Promise<CurrentUse
   return apiPut<CurrentUser>('/auth/me', request)
 }
 
+/** Tijelo PUT /auth/me/password (D65). */
+export type ChangePasswordRequest = { currentPassword: string; newPassword: string }
+
+/** Promjena lozinke: 204, a server odmah odjavljuje (kolačić se briše) i ostale sesije (D65). */
+export function changePassword(request: ChangePasswordRequest): Promise<void> {
+  return apiPut<void>('/auth/me/password', request)
+}
+
 export function logout(): Promise<void> {
   return apiPost<void>('/auth/logout')
 }

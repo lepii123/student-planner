@@ -40,7 +40,11 @@ export type CalendarItem = {
 
 export type CalendarResponse = {
   items: CalendarItem[]
-  sources: { google: GoogleSourceStatus }
+  /**
+   * Stanje Google izvora; googleFetchedAtUtc je trenutak kad su prikazani Google događaji dohvaćeni
+   * (do 5 min iz cachea, D58), null kad Google nije "ok" (D65).
+   */
+  sources: { google: GoogleSourceStatus; googleFetchedAtUtc: string | null }
 }
 
 /** Raspon lokalnih datuma "yyyy-MM-dd"; "to" nije uključen, najviše 62 dana (D43). */

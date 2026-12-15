@@ -1,4 +1,5 @@
 import { GOOGLE_CONNECT_URL } from '@/features/settings/googleApi'
+import { formatDateTime } from '@/lib/dates'
 import type { GoogleSourceStatus } from './calendarApi'
 
 /** Poruka iznad kalendara o Google izvoru (11.5, D60). */
@@ -14,13 +15,23 @@ export type GoogleSourceMessage = {
 }
 
 /**
- * Poruka prema sources.google; "ok" nema poruku. "Ponovno poveži" vodi izravno na povezivanje (jedan
+ * Poruka prema sources.google. "ok" daje diskretan redak s vremenom zadnjeg dohvata s Googlea, jer
+ * događaji mogu biti iz cachea do 5 min (D65). "Ponovno poveži" vodi izravno na povezivanje (jedan
  * klik); na serveru bez Google postavki to završi na Postavkama s porukom "nije dostupan" (D60).
  */
-export function googleSourceMessage(status: GoogleSourceStatus): GoogleSourceMessage | null {
+export function googleSourceMessage(
+  status: GoogleSourceStatus,
+  fetchedAtUtc: string | null = null,
+): GoogleSourceMessage | null {
   switch (status) {
     case 'ok':
-      return null
+      return fetchedAtUtc
+        ? {
+            tone: 'hint',
+            text: `Google Calendar: podaci dohvaćeni ${formatDateTime(fetchedAtUtc)}.`,
+            link: null,
+          }
+        : null
     case 'needsReconnect':
       return {
         tone: 'warning',

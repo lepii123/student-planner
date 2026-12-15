@@ -4,7 +4,10 @@ import { Button } from '@/components/ui/button'
 // Računa se jednom pri učitavanju, ne pri svakom renderiranju (render mora biti "čist").
 const CURRENT_YEAR = new Date().getFullYear()
 
-/** Okvir javne početne stranice: zaglavlje s navigacijom i podnožje (PLAN 6.3). */
+/**
+ * Okvir javnih stranica (početna i „O projektu“, D65): zaglavlje s navigacijom i podnožje (PLAN 6.3).
+ * Poveznice na odjeljke početne idu na "/#…", pa rade i s druge stranice.
+ */
 export function LandingLayout() {
   return (
     <div className="flex min-h-screen flex-col">
@@ -23,17 +26,23 @@ export function LandingLayout() {
 
           <nav aria-label="Početna stranica" className="flex items-center gap-8">
             <a
-              href="#mogucnosti"
+              href="/#mogucnosti"
               className="text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               Mogućnosti
             </a>
             <a
-              href="#kako-radi"
+              href="/#kako-radi"
               className="text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               Kako radi
             </a>
+            <Link
+              to="/about"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+              O projektu
+            </Link>
             <div className="flex gap-2">
               <Button asChild variant="ghost">
                 <Link to="/login">Prijava</Link>
@@ -53,7 +62,12 @@ export function LandingLayout() {
       <footer className="border-t bg-card">
         <div className="mx-auto flex max-w-6xl justify-between px-8 py-6 text-sm text-muted-foreground">
           <span>© {CURRENT_YEAR} StudentPlanner</span>
-          <span>Samostalni projekt · Napredno web projektiranje web servisa</span>
+          <span>
+            Samostalni projekt · Napredno web projektiranje web servisa ·{' '}
+            <Link to="/about" className="underline underline-offset-4 hover:text-foreground">
+              O projektu
+            </Link>
+          </span>
         </div>
       </footer>
     </div>

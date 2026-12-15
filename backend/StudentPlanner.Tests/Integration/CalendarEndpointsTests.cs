@@ -185,7 +185,7 @@ public sealed class CalendarEndpointsTests(TestWebApplicationFactory factory)
 
         Assert.Contains("\"source\":\"event\"", json);
         Assert.Contains("\"category\":\"sportHealth\"", json);
-        Assert.Contains("\"sources\":{\"google\":\"notConnected\"}", json);
+        Assert.Contains("\"sources\":{\"google\":\"notConnected\",\"googleFetchedAtUtc\":null}", json);
     }
 
     [Theory]

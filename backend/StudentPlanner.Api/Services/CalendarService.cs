@@ -33,7 +33,7 @@ public sealed class CalendarService(AppDbContext db, UserClock clock, GoogleCale
         var google = await googleSource.GetAsync(userId, from, to, zone, cancellationToken);
         entries.AddRange(google.Entries);
         return ServiceResult<CalendarResponse>.Ok(new CalendarResponse(
-            CalendarItems.InOrder(entries), new CalendarSourcesResponse(google.Status)));
+            CalendarItems.InOrder(entries), new CalendarSourcesResponse(google.Status, google.FetchedAtUtc)));
     }
 
     /// <summary>

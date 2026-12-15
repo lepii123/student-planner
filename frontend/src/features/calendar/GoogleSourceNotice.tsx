@@ -1,14 +1,15 @@
 import { Link } from 'react-router'
 import { FormAlert } from '@/components/shared/FormAlert'
-import type { GoogleSourceStatus } from './calendarApi'
+import type { CalendarResponse } from './calendarApi'
 import { googleSourceMessage, type GoogleSourceMessage } from './googleSource'
 
 /**
  * Poruka iznad kalendara o Google izvoru (11.5, D60): žuta kad veza treba ponovno povezivanje ili
- * Google ne odgovara, diskretan sivi redak kad račun nije povezan. Kalendar radi u svakom slučaju.
+ * Google ne odgovara, diskretan sivi redak kad račun nije povezan ili s vremenom zadnjeg dohvata
+ * (D65). Kalendar radi u svakom slučaju.
  */
-export function GoogleSourceNotice({ status }: { status: GoogleSourceStatus }) {
-  const message = googleSourceMessage(status)
+export function GoogleSourceNotice({ sources }: { sources: CalendarResponse['sources'] }) {
+  const message = googleSourceMessage(sources.google, sources.googleFetchedAtUtc)
   if (!message) {
     return null
   }

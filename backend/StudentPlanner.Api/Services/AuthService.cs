@@ -8,7 +8,7 @@ using StudentPlanner.Api.Models;
 namespace StudentPlanner.Api.Services;
 
 /// <summary>
-/// Registracija, prijava, odjava i trenutni korisnik. Lozinke hashira Identity (UserManager),
+/// Registracija, prijava, odjava, trenutni korisnik, profil i promjena lozinke. Lozinke hashira Identity (UserManager),
 /// a kolačić postavlja/briše SignInManager.
 /// </summary>
 public sealed class AuthService(
@@ -138,6 +138,53 @@ public sealed class AuthService(
         return new ProfileUpdateResult(ProfileUpdateStatus.Updated, ToMeResponse(user, await GetRoleAsync(user)));
     }
 
+    /// <summary>
+    /// Promjena lozinke prijavljenog korisnika (D65). Identity provjerava trenutnu lozinku i pravila
+    /// nove, a ChangePasswordAsync mijenja i security stamp, pa ostale sesije (drugi preglednici)
+    /// prestaju vrijediti najkasnije za minutu (PLAN 10.2). Trenutna sesija se odmah odjavljuje:
+    /// korisnik se ponovno prijavljuje novom lozinkom.
+    /// </summary>
+    /// <summary>Greška uz NewPassword kad je nova lozinka ista kao trenutna; frontend je prepoznaje po tekstu.</summary>
+    public const string SamePasswordMessage = "New password must be different from the current password.";
+
+    public async Task<PasswordChangeResult> ChangePasswordAsync(
+        ClaimsPrincipal principal, ChangePasswordRequest request)
+    {
+        var user = await userManager.GetUserAsync(principal);
+        if (user is null)
+        {
+            return new PasswordChangeResult(PasswordChangeStatus.UserNotFound);
+        }
+        if (request.NewPassword == request.CurrentPassword)
+        {
+            return Invalid(nameof(ChangePasswordRequest.NewPassword), SamePasswordMessage);
+        }
+
+        var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+        {
+            return new PasswordChangeResult(PasswordChangeStatus.Conflict);
+        }
+        if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
+        {
+            // Ne broji se u zaključavanje računa (D65): korisnik je već prijavljen, a pogađanje
+            // trenutne lozinke ograničava rate limit po IP adresi, kao kod prijave.
+            return Invalid(nameof(ChangePasswordRequest.CurrentPassword), "Current password is incorrect.");
+        }
+        if (!result.Succeeded)
+        {
+            // Ostale greške su pravila nove lozinke (PasswordTooShort, PasswordRequiresDigit…).
+            return new PasswordChangeResult(PasswordChangeStatus.ValidationFailed,
+                new Dictionary<string, string[]>
+                {
+                    [nameof(ChangePasswordRequest.NewPassword)] = result.Errors.Select(e => e.Description).ToArray(),
+                });
+        }
+
+        await signInManager.SignOutAsync();
+        return new PasswordChangeResult(PasswordChangeStatus.Changed);
+    }
+
     /// <summary>Korisnik iz kolačića (UserId iz claimsa), ili null ako u međuvremenu više ne postoji.</summary>
     public async Task<MeResponse?> GetCurrentUserAsync(ClaimsPrincipal principal)
     {
@@ -158,6 +205,9 @@ public sealed class AuthService(
                 ? nameof(RegisterRequest.Password)
                 : nameof(RegisterRequest.Email))
             .ToDictionary(group => group.Key, group => group.Select(e => e.Description).ToArray());
+
+    private static PasswordChangeResult Invalid(string field, string message) =>
+        new(PasswordChangeStatus.ValidationFailed, new Dictionary<string, string[]> { [field] = [message] });
 
     private static MeResponse ToMeResponse(AppUser user, string role) =>
         new(user.Id, user.Email!, user.DisplayName, role, user.TimeZoneId);

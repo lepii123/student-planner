@@ -70,10 +70,14 @@ public sealed class CalendarGoogleTests(TestWebApplicationFactory factory)
     {
         var (client, _) = await TestUsers.LoggedInWithIdAsync(factory);
         var code = await ConnectAsync(client);
+        var before = DateTime.UtcNow;
 
-        await CalendarApi.GetAsync(client, From, To);
-        await CalendarApi.GetAsync(client, From, To);
+        var first = await CalendarApi.GetAsync(client, From, To);
+        var second = await CalendarApi.GetAsync(client, From, To);
         Assert.Equal(1, Events().CallsFor(code));
+        // Vrijeme dohvata (D65): trenutak poziva Googlea, i iz cachea isti.
+        Assert.InRange(first.Sources.GoogleFetchedAtUtc!.Value, before.AddSeconds(-1), DateTime.UtcNow);
+        Assert.Equal(first.Sources.GoogleFetchedAtUtc, second.Sources.GoogleFetchedAtUtc);
 
         await CalendarApi.GetAsync(client, "2026-10-26", "2026-11-02"); // drugi raspon = novi dohvat
         Assert.Equal(2, Events().CallsFor(code));
@@ -170,6 +174,7 @@ public sealed class CalendarGoogleTests(TestWebApplicationFactory factory)
         Assert.Equal(GoogleSourceStatus.Unavailable, first.Sources.Google);
         Assert.Equal([$"event:{training.Id}"], first.Items.Select(i => i.Id)); // ostali izvori rade
         Assert.Equal(GoogleSourceStatus.Unavailable, second.Sources.Google);
+        Assert.Null(first.Sources.GoogleFetchedAtUtc); // bez Google podataka nema ni vremena dohvata
         Assert.Equal(1, Events().CallsFor(code)); // "nedostupan" se pamti 1 min, bez novog čekanja
         // Privremena greška ne mijenja vezu.
         Assert.Equal(GoogleConnectionStatus.Connected, (await GoogleApi.ConnectionOfAsync(factory.Services, userId))!.Status);

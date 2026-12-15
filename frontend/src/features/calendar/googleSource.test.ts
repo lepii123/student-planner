@@ -3,8 +3,16 @@ import { GOOGLE_CONNECT_URL } from '@/features/settings/googleApi'
 import { googleSourceMessage } from './googleSource'
 
 describe('googleSourceMessage', () => {
-  it('ok nema poruku', () => {
+  it('ok bez vremena dohvata nema poruku', () => {
     expect(googleSourceMessage('ok')).toBeNull()
+  })
+
+  it('ok s vremenom dohvata je sivi redak s datumom i vremenom (D65)', () => {
+    const message = googleSourceMessage('ok', '2026-12-15T13:32:00Z')
+    expect(message?.tone).toBe('hint')
+    expect(message?.link).toBeNull()
+    // Lokalno vrijeme ovisi o zoni računala na kojem se test vrti, pa se provjerava samo oblik.
+    expect(message?.text).toMatch(/^Google Calendar: podaci dohvaćeni \d{2}\/12\/2026 \d{2}:32\.$/)
   })
 
   it('needsReconnect je žuta poruka s izravnim povezivanjem', () => {

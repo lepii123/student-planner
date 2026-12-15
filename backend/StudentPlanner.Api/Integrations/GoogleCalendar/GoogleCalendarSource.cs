@@ -18,13 +18,21 @@ public sealed class GoogleCalendarSource(
     IGoogleEventsClient google,
     GoogleTokenProtector tokenProtector,
     IMemoryCache cache,
+    TimeProvider timeProvider,
     ILogger<GoogleCalendarSource> logger)
 {
     public static readonly TimeSpan EventsCacheDuration = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan UnavailableCacheDuration = TimeSpan.FromMinutes(1);
 
-    /// <summary>Stanje Google izvora i njegove stavke za lokalne datume [from, to) u zoni korisnika.</summary>
-    public sealed record Result(GoogleSourceStatus Status, IReadOnlyList<CalendarItems.Entry> Entries);
+    /// <summary>
+    /// Stanje Google izvora i njegove stavke za lokalne datume [from, to) u zoni korisnika; uz "ok" i
+    /// trenutak dohvata s Googlea (iz cachea ostaje izvorni trenutak, D65).
+    /// </summary>
+    public sealed record Result(
+        GoogleSourceStatus Status, IReadOnlyList<CalendarItems.Entry> Entries, DateTime? FetchedAtUtc = null);
+
+    /// <summary>Događaji u cacheu zajedno s trenutkom kad su dohvaćeni.</summary>
+    private sealed record CachedEvents(IReadOnlyList<GoogleEvent> Events, DateTime FetchedAtUtc);
 
     public async Task<Result> GetAsync(
         string userId, DateOnly from, DateOnly to, TimeZoneInfo zone, CancellationToken cancellationToken)
@@ -48,7 +56,7 @@ public sealed class GoogleCalendarSource(
         }
 
         var eventsKey = (Kind: "google-events", userId, connection.ConnectedAtUtc, from, to, zone.Id);
-        if (!cache.TryGetValue(eventsKey, out IReadOnlyList<GoogleEvent>? events) || events is null)
+        if (!cache.TryGetValue(eventsKey, out CachedEvents? cached) || cached is null)
         {
             // Dešifriranje odvojeno od poziva Googlea: samo nečitljiv zapis (npr. izgubljeni ključevi)
             // znači "poveži ponovno", a ne i neka slična greška iz mrežnog sloja.
@@ -58,6 +66,7 @@ public sealed class GoogleCalendarSource(
                 return Empty(GoogleSourceStatus.NeedsReconnect);
             }
 
+            IReadOnlyList<GoogleEvent> events;
             try
             {
                 events = await google.ListEventsAsync(
@@ -80,10 +89,12 @@ public sealed class GoogleCalendarSource(
                 cache.Set(unavailableKey, true, UnavailableCacheDuration);
                 return Empty(GoogleSourceStatus.Unavailable);
             }
-            cache.Set(eventsKey, events, EventsCacheDuration);
+            cached = new CachedEvents(events, timeProvider.GetUtcNow().UtcDateTime);
+            cache.Set(eventsKey, cached, EventsCacheDuration);
         }
 
-        return new Result(GoogleSourceStatus.Ok, GoogleCalendarItems.ToEntries(events, from, to, zone));
+        return new Result(
+            GoogleSourceStatus.Ok, GoogleCalendarItems.ToEntries(cached.Events, from, to, zone), cached.FetchedAtUtc);
     }
 
     private bool TryUnprotect(GoogleCalendarConnection connection, out string refreshToken)

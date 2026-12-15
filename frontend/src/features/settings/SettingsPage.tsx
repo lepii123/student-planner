@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { FormAlert, type Notice } from '@/components/shared/FormAlert'
 import { GoogleCalendarCard } from './GoogleCalendarCard'
+import { PasswordCard } from './PasswordCard'
 import { ProfileCard } from './ProfileCard'
 import { GOOGLE_OUTCOME_PARAM, googleOutcomeNotice } from './googleOutcome'
 import { useDisconnectGoogle } from './useGoogleConnection'
 
 /**
- * Postavke (PLAN 6.4, D59, D61): profil i Google Calendar. Nakon povratka s Googlea
+ * Postavke (PLAN 6.4, D59, D61, D65): profil, lozinka i Google Calendar. Nakon povratka s Googlea
  * (?google=…) prikaže se ishod, a parametar se makne iz adrese, da ga osvježavanje ne ponovi.
  */
 export function SettingsPage() {
@@ -42,6 +43,7 @@ export function SettingsPage() {
     <div className="flex max-w-2xl flex-col gap-6">
       <h1 className="text-2xl font-semibold">Postavke</h1>
       <ProfileCard />
+      <PasswordCard />
       {notice && <FormAlert variant={notice.variant}>{notice.text}</FormAlert>}
       <GoogleCalendarCard disconnecting={disconnect.isPending} onDisconnect={onDisconnect} />
     </div>
