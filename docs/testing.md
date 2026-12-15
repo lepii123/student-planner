@@ -1,5 +1,115 @@
 # Testiranje — StudentPlanner
 
+Kako je aplikacija testirana: automatski testovi (backend i frontend), API testovi u Brunu i ručni
+prolaz kroz aplikaciju. Strategija je u [PLAN 12.2](PLAN.md#122-strategija-testiranja); testovi su
+pisani uz svaki feature, ne na kraju.
+
+## Pregled
+
+| Vrsta | Alat | Gdje | Broj (prosinac 2026.) |
+|---|---|---|---|
+| Unit (backend) — pravila bez baze i HTTP-a | xUnit | `backend/StudentPlanner.Tests/Unit/` | 283 testa, 22 klase |
+| Integracijski (backend) — endpointi s pravom bazom | xUnit + `WebApplicationFactory` | `backend/StudentPlanner.Tests/Integration/` | 453 testa, 46 klasa |
+| Unit (frontend) — čiste pomoćne funkcije | Vitest | uz datoteku, `*.test.ts` u `frontend/src/` | 418 testova, 47 datoteka |
+| API (ručno ili CLI) | Bruno | `api-tests/` | 36 zahtjeva, 9 mapa |
+| Ručni prolaz u pregledniku | — | [Ručni testovi](#ručni-testovi) | 65 stavki + 24 provjere rezolucije |
+
+Broj testova xUnit računa po slučaju (svaki `InlineData` u `[Theory]` je jedan test). Komponente
+Reacta se ne testiraju automatski (PLAN 12.2): cilj je da su pravila iz poglavlja 7 i sigurnost
+dokazani testom, a ne postotak pokrivenosti.
+
+## Pokretanje
+
+**Backend** — preduvjet je baza `studentplanner_test` i connection string u user-secrets testnog projekta:
+
+```powershell
+cd backend/StudentPlanner.Tests
+dotnet user-secrets set "ConnectionStrings:Test" "Server=localhost;Port=3306;Database=studentplanner_test;User=studentplanner;Password=<lozinka>"
+cd ..
+dotnet test                       # svi testovi
+dotnet test --filter "FullyQualifiedName~Unit"          # samo unit
+dotnet test --filter "FullyQualifiedName~TaskOwnership" # jedna klasa
+```
+
+- Ako backend radi (`dotnet run`), drži zaključan `bin/Debug`; tada `dotnet test -c Release`.
+- Testovi **brišu i ponovno stvaraju** testnu bazu na početku; zaštita u `TestDatabase.cs` odbija
+  pokretanje ako connection string ne pokazuje na bazu `studentplanner_test`.
+
+**Frontend:**
+
+```powershell
+cd frontend
+npm run test      # Vitest
+npm run build     # TypeScript provjera + build
+npm run lint      # oxlint
+```
+
+**Bruno** (backend mora biti pokrenut, vidi [README](../README.md#api-testovi-bruno)):
+
+```powershell
+cd api-tests
+npx @usebruno/cli run --env Local
+```
+
+## Kako rade integracijski testovi
+
+- `WebApplicationFactory<Program>` pokreće **cijeli API u memoriji** (bez pravog porta), s istim
+  middlewareom, autentifikacijom i validacijom kao pravi backend; HTTP klijent šalje kolačić prijave i
+  zaglavlje `X-Requested-With` kao frontend (`ApiFactoryBase.CreateApiClient`).
+- Baza je **prava MySQL baza** `studentplanner_test`, s istim migracijama kao razvojna
+  (`TestWebApplicationFactory`: `EnsureDeleted` + `Migrate` na početku).
+- Sve integracijske klase su u jednoj xUnit kolekciji (`IntegrationCollection`), pa se ne izvode
+  paralelno i ne gaze si podatke; svaki test stvara vlastite korisnike (`TestUsers`), pa ne ovisi o
+  redoslijedu.
+- **Google se nikad ne zove:** `FakeGoogleOAuthClient` i `FakeGoogleEventsClient` glume Google prema
+  ulaznim podacima (npr. kod koji Google odbija, `invalid_grant`, timeout).
+- Slike obavijesti idu u privremenu mapu, a webroot je mapa bez React builda (ili lažni build u
+  `SpaFactory`), pa testovi ne ovise o stanju razvojnog računala.
+- Posebne varijante API-ja su zasebne factory klase: baza nedostupna (`UnavailableDatabaseFactory`),
+  niski rate limit (`RateLimitedFactory`), Google bez postavki (`GoogleNotConfiguredFactory`),
+  provjera sesije odmah (`ImmediateSessionCheckFactory`).
+
+## Pravila iz poglavlja 7 → testovi
+
+| Pravilo (PLAN) | Unit | Integracijski |
+|---|---|---|
+| 7.1 Rok zadatka, 7.2 „kasni“ i „hitno“ | `TaskRulesTests` | `TaskFilterTests`, `TaskStatusTests` |
+| 7.3 Produktivnost (danas, tjedan, na vrijeme) | `DashboardRulesTests` | `DashboardEndpointsTests` |
+| 7.4 Odbrojavanje do ispita | `DashboardRulesTests` | `DashboardEndpointsTests` |
+| 7.5 Raspored (tjedni, parni/neparni, pomak sata) | `LectureOccurrencesTests`, `LocalTimeConverterTests`, `CalendarItemsTests` | `CalendarEndpointsTests`, `ScheduleEndpointsTests` |
+| 7.6 Semestri (status iz datuma, izmjene) | `SemesterRulesTests` | `SemesterStatusTests`, `SemesterEditRulesTests` |
+| 7.7 Ocjene i prosjek | `GradeRulesTests` | `GradeEndpointsTests` |
+| Demo podaci za video (D40) | `DemoCompletionTests` | `DemoDataSeederTests` |
+
+## Sigurnost (PLAN 10.3 i 10.4) → testovi
+
+| Zahtjev | Testovi |
+|---|---|
+| Student A ne može pročitati, izmijeniti ni obrisati tuđe podatke (`404`) | `SemesterOwnershipTests`, `CourseOwnershipTests`, `ScheduleOwnershipTests`, `TaskOwnershipTests` (i podzadaci), `EventOwnershipTests`, `CalendarOwnershipTests`, `DashboardOwnershipTests`, `GradeOwnershipTests` |
+| Student nema pristup `/admin/*` (`403`); neprijavljeni dobiva `401`, ne `302` | `RoleAuthorizationTests`, `AdminUserEndpointsTests`, `AdminAnnouncementEndpointsTests`, `AuthEndpointsTests` (`Me_WithoutLogin_Returns401ProblemDetailsNotRedirect`) |
+| Deaktiviran korisnik gubi pristup unutar minute; promjena uloge odjavljuje | `SessionInvalidationTests` |
+| CSRF: izmjene bez `X-Requested-With` → `400` | `XRequestedWithTests` |
+| Zaključavanje nakon 5 krivih lozinki, rate limit prijave i registracije (`429`) | `LoginLockoutTests`, `AuthRateLimitTests` |
+| JSON Schema za `POST /tasks` (valjan i nevaljan zahtjev) | `JsonSchemaValidatorTests`, `TaskSchemaTests` |
+| Upload slike: vrsta po stvarnim bajtovima, veličina, samo Urednik/Admin | `ImageFileRulesTests`, `AdminAnnouncementImageEndpointsTests` |
+| Google OAuth: `state` vezan uz korisnika, istek, tuđi ili ponovljeni `state` | `GoogleOAuthStateTests`, `GoogleCalendarConnectTests` |
+| Greške bez internih detalja (baza nedostupna → `503` bez poruke drivera) | `HealthEndpointTests` |
+| React fallback ne vraća HTML za `/api` i `/uploads` | `SpaHostingTests` |
+
+## Bruno
+
+Kolekcija u `api-tests/` služi za ručno isprobavanje API-ja i za demonstraciju JSON Scheme na videu.
+Zahtjevi idu redom kroz mape `1 Auth` … `9 Logout`; svaki ima provjere (`tests`) statusa i odgovora.
+
+- Prijava računom iz `api-tests/.env` (kopija `.env.example`, nije u gitu); račun mora biti **Student**,
+  jer mapa `6 Announcements` i `7 Admin users` provjeravaju `403`.
+- Kolekcija stvara zadatak (`2 Tasks`), događaj (`4 Calendar`) te semestar i kolegij (`5 Grades`);
+  svaka mapa obriše ono što je sama stvorila.
+- Mapa `8 Google` **odspaja** Google s Bruno računa, pa za Bruno ne koristiti račun povezan s Google
+  Calendarom (isto piše u README-u i `.env.example`).
+- `2 Tasks/Create task (invalid - schema)` pokazuje `400` s greškama JSON Scheme, a
+  `3 Schemas/Get create-task schema` vraća samu shemu.
+
 ## Ručni testovi
 
 Popis za ručni prolaz kroz aplikaciju prije predaje (PLAN Faza 7, korak 7.4). Svaka stavka kaže

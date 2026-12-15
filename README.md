@@ -12,6 +12,8 @@ Samostalni projekt za kolegij *Napredno web projektiranje web servisa*.
 
 ## Dokumentacija
 - [Plan projekta](docs/PLAN.md)
+- [ER dijagram baze](docs/er-diagram.md)
+- [Testiranje](docs/testing.md) — automatski testovi, Bruno i ručni prolaz
 
 ## Pokretanje
 
@@ -131,7 +133,8 @@ zahtjev za JSON Schemu `POST /tasks`, PLAN 9.3, i CRUD vlastitih događaja `/eve
    cd api-tests
    npx @usebruno/cli run --env Local
    ```
-Kolekcija stvori jedan zadatak i na kraju ga obriše.
+Kolekcija stvara zadatak, događaj, semestar i kolegij; svaka mapa obriše ono što je sama stvorila. Opis testova i popis
+sigurnosnih testova je u [`docs/testing.md`](docs/testing.md).
 
 ### Frontend
 Preduvjet: Node.js 22 LTS (22.12 ili noviji).
