@@ -169,5 +169,28 @@ dotnet run --launch-profile wwwroot   # http://localhost:5282
 - Nakon promjene frontenda ponovno pokrenuti `npm run build:wwwroot`. Dok `wwwroot` postoji, backend ga
   poslužuje i na običnom `http` profilu; za razvoj se svejedno koristi Vite na 5173.
 
+### Baza iz dumpa (umjesto migracija)
+[`database/studentplanner.sql`](database/studentplanner.sql) je dump **čiste baze**: sve tablice
+(s poviješću migracija), uloge, demo računi i demo podaci, bez ijednog stvarnog računa (D63). Uvoz u
+PowerShellu (MySQL `bin` mora biti u `PATH`-u, inače puna putanja do `mysql.exe`):
+```powershell
+mysql -u root -p -e "CREATE DATABASE studentplanner CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON studentplanner.* TO 'studentplanner'@'localhost';"
+mysql -u studentplanner -p studentplanner -e "source database/studentplanner.sql"
+```
+- Prva naredba traži lozinku **root**-a; isti SQL (`CREATE DATABASE …; GRANT …;`) može se pokrenuti i u
+  MySQL Workbenchu spojenom kao root. Druga traži lozinku korisnika `studentplanner`.
+- Naredbe se pokreću iz korijena repozitorija, u **novu, praznu** bazu: dump prije svake tablice radi
+  `DROP TABLE IF EXISTS`, pa bi uvoz u postojeću bazu obrisao njezine podatke.
+- Imena tablica u dumpu su malim slovima (MySQL na Windowsima, `lower_case_table_names=1`), pa je
+  dump za MySQL na Windowsima, gdje imena tablica ne razlikuju velika i mala slova.
+- `dotnet ef database update` nakon uvoza ne radi ništa (migracije su već zapisane u dumpu).
+- Demo računi iz dumpa imaju **javnu** lozinku `demo1234` (samo za predaju i demo, nikad za stvarne
+  podatke). Ako je u user-secrets `DemoUsers:Password` drukčija, vrijedi lozinka iz dumpa, jer seed ne
+  mijenja postojeće račune.
+- Datumi demo podataka su **zamrznuti na dan dumpa** (rokovi više nisu relativni na današnji dan, pa s
+  vremenom sve „kasni“). Za svježe podatke obrisati demo studenta i ponovno pokrenuti backend (vidi
+  „Demo računi“); novi demo student dobiva lozinku iz user-secrets.
+- Nakon nove migracije dump se radi ponovno iz čiste baze (PLAN, Faza 7, korak 7.6).
+
 ## Korišteni alati
 Claude Code korišten je kao pomoć pri postavljanju projekta, objašnjavanju koncepata i code reviewu.
